@@ -1,0 +1,11 @@
+id: q12
+title: Patch every edge Deployment by its label
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, patches, patch-target, annotations]
+difficulty: medium
+weight: 5
+minutes: 5
+type: hands-on
+disruptive: false
+docs:
+  - https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/

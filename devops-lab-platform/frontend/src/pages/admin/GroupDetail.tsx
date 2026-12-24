@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { api } from '../../api/client';
-import { Card, Badge, Button, Tabs, Modal, Input, Skeleton, EmptyState, useToast } from '../../components/ui';
+import { Card, Button, Tabs, Modal, Input, Skeleton, EmptyState, useToast } from '../../components/ui';
 import { cn } from '../../components/fx';
 
 interface GroupInfo {
@@ -60,7 +60,7 @@ export default function GroupDetail() {
       setStudents(sRes.data);
       setLabs(lRes.data);
       setChallengeMode(Boolean(cRes.data.active ?? cRes.data));
-    } catch (err) {
+    } catch {
       setFailed(true);
     }
   };

@@ -127,7 +127,7 @@ const BadgeShelf: React.FC<{
       });
       placed.sort((a, b) => b.z - a.z); // painter's algorithm
 
-      for (const { coin, p, z } of placed) {
+      for (const { coin, p } of placed) {
         const depthScale = Math.max(0.45, p.f);
         const rx = 34 * depthScale;
         const ry = 11 * depthScale;

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import AppNav from '../components/layout/AppNav';
-import { Card, Button, Tabs, Skeleton, EmptyState, Badge, ProgressRing } from '../components/ui';
+import { Card, Button, Tabs, Skeleton, EmptyState, Badge } from '../components/ui';
 import { BlurFade, CountUp, PulseBadge, ShineBorder, cn } from '../components/fx';
 
 interface boardRow {

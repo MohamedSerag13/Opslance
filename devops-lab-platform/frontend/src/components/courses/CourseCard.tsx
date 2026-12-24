@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Badge, Button, ProgressBar } from '../ui';
-import { ShineBorder, cn } from '../fx';
+import { ShineBorder } from '../fx';
 import { coverRgbVar, type CourseSummary } from '../../pages/courses-types';
 
 const DIFFICULTY_VARIANT: Record<string, 'success' | 'warn' | 'accent'> = {
@@ -12,7 +12,7 @@ const DIFFICULTY_VARIANT: Record<string, 'success' | 'warn' | 'accent'> = {
 };
 
 /** Catalog card: animated cover band, badge row, stats strip, progress, CTA. */
-const CourseCard: React.FC<{ course: CourseSummary; index?: number }> = ({ course, index = 0 }) => {
+const CourseCard: React.FC<{ course: CourseSummary}> = ({ course }) => {
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   const cover = coverRgbVar(course.cover_color);

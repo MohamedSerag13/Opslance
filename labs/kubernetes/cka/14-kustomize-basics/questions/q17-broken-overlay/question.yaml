@@ -1,0 +1,11 @@
+id: q17
+title: Repair an overlay that fails in several places
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, debugging, overlays]
+difficulty: hard
+weight: 6
+minutes: 8
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/

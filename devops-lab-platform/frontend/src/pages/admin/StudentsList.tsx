@@ -53,7 +53,7 @@ export default function StudentsList() {
       const [sRes, gRes] = await Promise.all([api.get('/admin/students'), api.get('/admin/groups')]);
       setStudents(sRes.data);
       setGroups(gRes.data);
-    } catch (err) {
+    } catch {
       setFailed(true);
     }
   };

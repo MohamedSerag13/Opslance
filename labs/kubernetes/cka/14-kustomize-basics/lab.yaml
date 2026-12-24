@@ -1,7 +1,26 @@
 title: Kustomize Basics
 section: 14
 profile: single
-time_limit_minutes: 100
+time_limit_minutes: 120
 pass_mark: 66
 questions:
   - q01-first-base
+  - q02-nested-directories
+  - q03-renamed-copy
+  - q04-replace-images
+  - q05-replica-counts
+  - q06-render-to-file
+  - q07-label-live-app
+  - q08-separate-traffic
+  - q09-patch-one-container
+  - q10-edit-argument-list
+  - q11-strip-for-production
+  - q12-patch-by-label
+  - q13-dev-and-prod
+  - q14-config-that-rolls
+  - q15-secret-with-fixed-name
+  - q16-optional-component
+  - q17-broken-overlay
+  - q18-override-one-setting
+  - q19-remove-deprecated-fields
+  - q20-overlay-on-overlay

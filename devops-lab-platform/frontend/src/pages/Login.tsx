@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { apiError } from '../lib/apiError';
 import { useAuthStore } from '../store/authStore';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Input, Logo, ThemeToggle } from '../components/ui';
@@ -46,13 +47,8 @@ export default function Login() {
       } else {
         navigate('/dashboard');
       }
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      if (Array.isArray(detail)) {
-        setError(detail.map((d: any) => d.msg).join(', '));
-      } else {
-        setError(detail || 'Login failed');
-      }
+    } catch (err) {
+      setError(apiError(err, 'Login failed'));
     } finally {
       setLoading(false);
     }

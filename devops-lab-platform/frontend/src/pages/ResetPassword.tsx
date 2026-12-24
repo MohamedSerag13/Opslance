@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
+import { apiError } from '../lib/apiError';
 import { useAuthStore } from '../store/authStore';
 import { Button, Input, Logo } from '../components/ui';
 
@@ -55,13 +56,8 @@ export default function ResetPassword() {
       });
       setUser(meRes.data);
       navigate('/dashboard', { replace: true });
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      if (Array.isArray(detail)) {
-        setError(detail.map((d: any) => d.msg).join(', '));
-      } else {
-        setError(detail || 'Password reset failed. Please try again.');
-      }
+    } catch (err) {
+      setError(apiError(err, 'Password reset failed. Please try again.'));
     } finally {
       setLoading(false);
     }

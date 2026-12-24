@@ -70,6 +70,8 @@ def prove(session: str, q: dict) -> dict:
     def expect(step, want, cap=None):
         got = labrt.verify(session, q, cap)
         r[step] = got["passed"] is want
+        if step == "wrong_answer_fails":  # lets a reviewer see it failed for the intended reason
+            r["wrong_answer_failed_on"] = [c["name"] for c in got["checks"] if not c["passed"]]
         if not r[step]:
             r["detail"] = f"{step}: " + json.dumps([c for c in got["checks"] if want is False or not c["passed"]])[:1500]
         return r[step]

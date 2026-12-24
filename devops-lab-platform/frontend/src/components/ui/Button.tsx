@@ -12,17 +12,17 @@ type Size = 'sm' | 'md' | 'lg';
 
 const variantClasses: Record<Variant, string> = {
   primary:
-    'bg-primary text-white hover:bg-primary-strong shadow-[0_6px_24px_-8px_rgb(var(--c-primary)/0.6)]',
+    'bg-primary text-white hover:bg-primary/85',
   accent:
-    'bg-accent text-white hover:brightness-110 shadow-glow-accent',
+    'bg-accent text-bg hover:bg-accent/85',
   secondary:
     'bg-surface-2 text-content border border-border hover:border-primary/60 hover:bg-surface',
   outline:
-    'border border-primary/50 text-primary hover:bg-primary/10',
+    'border border-primary/50 text-primary-strong hover:bg-primary/10',
   ghost:
     'text-muted hover:text-content hover:bg-surface-2',
   danger:
-    'bg-danger text-white hover:brightness-110',
+    'bg-danger text-bg hover:bg-danger/85',
 };
 
 const sizeClasses: Record<Size, string> = {

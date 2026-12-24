@@ -1,0 +1,275 @@
+{
+ "lab": "14-kustomize-basics",
+ "k8s": "v1.37.0",
+ "profile": "single",
+ "finished": "2026-12-24T21:34:42Z",
+ "start_seconds": 47.2,
+ "proven": 20,
+ "total": 20,
+ "questions": [
+  {
+   "id": "q01",
+   "title": "Turn loose manifests into a base",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "The base builds both manifests",
+    "The Service reaches both Pods"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 36.7
+  },
+  {
+   "id": "q02",
+   "title": "Assemble one stack from two directories",
+   "untouched_fails": true,
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 27.4
+  },
+  {
+   "id": "q03",
+   "title": "Run a renamed trial copy beside the original",
+   "untouched_fails": true,
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 25.0
+  },
+  {
+   "id": "q04",
+   "title": "Swap unreachable images in an overlay",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "storefront images in the overlay",
+    "storefront uses the new image in the cluster",
+    "storefront is available"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 39.2
+  },
+  {
+   "id": "q05",
+   "title": "Scale three workloads for a festival",
+   "untouched_fails": true,
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 21.8
+  },
+  {
+   "id": "q06",
+   "title": "Hand over rendered manifests for review",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Objects in the review file",
+    "The file matches the prod overlay in full"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 15.6
+  },
+  {
+   "id": "q07",
+   "title": "Label a running app without touching its selectors",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Deployment label in the cluster",
+    "Selector of the Service",
+    "Ready Pods with the label"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 34.0
+  },
+  {
+   "id": "q08",
+   "title": "Keep the traffic of two copies apart",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Pods behind the Service match-red",
+    "Pods behind the Service match-gold"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 36.5
+  },
+  {
+   "id": "q09",
+   "title": "Harden one container of a two-container Pod",
+   "untouched_fails": true,
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 17.9
+  },
+  {
+   "id": "q10",
+   "title": "Edit single items in an argument list",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Running value of appendonly",
+    "Running value of loglevel",
+    "Running value of maxmemory-policy",
+    "Running value of maxmemory",
+    "Running value of databases"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 30.2
+  },
+  {
+   "id": "q11",
+   "title": "Strip debug tools from the production overlay",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Variables of web in the overlay output",
+    "Variables in the cluster"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 21.9
+  },
+  {
+   "id": "q12",
+   "title": "Patch every edge Deployment by its label",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Pod annotation and grace period per workload",
+    "encoder and sessions are the same as in the base"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 34.1
+  },
+  {
+   "id": "q13",
+   "title": "Build dev and prod from one base",
+   "untouched_fails": true,
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 21.7
+  },
+  {
+   "id": "q14",
+   "title": "Make a config change restart the Pods",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "A later edition changes the Pod template"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 41.8
+  },
+  {
+   "id": "q15",
+   "title": "Generate a Secret for another team",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "The Secret in the rendered output",
+    "The Secret in the cluster",
+    "Keys of the Secret",
+    "Value of username",
+    "Value of password",
+    "lounge is available"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 32.8
+  },
+  {
+   "id": "q16",
+   "title": "Share an optional feature between overlays",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "plus takes the feature only from the component",
+    "studio takes the feature only from the component"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 53.9
+  },
+  {
+   "id": "q17",
+   "title": "Repair an overlay that fails in several places",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Pods behind the Service"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 44.0
+  },
+  {
+   "id": "q18",
+   "title": "Override single keys of a generated ConfigMap",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Settings in the overlay output",
+    "The coast follows a later change of UNIT in the base",
+    "Settings inside a running Pod of reader",
+    "Settings inside a running Pod of billing"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 50.9
+  },
+  {
+   "id": "q19",
+   "title": "Replace deprecated fields without changing the output",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Grace period in the output",
+    "The whole output is the same as before",
+    "The URL follows another name prefix"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 21.1
+  },
+  {
+   "id": "q20",
+   "title": "Add a region on top of the production overlay",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Budget: healthy Pods, required Pods, allowed disruptions"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 53.6
+  }
+ ]
+}

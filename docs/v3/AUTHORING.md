@@ -17,12 +17,16 @@ labs/kubernetes/cka/<NN-section>/lab.yaml        title, section, profile, time_l
 ```
 
 Rules
-- Helpers are in `labs/kubernetes/runtime/lib.sh`: check, check_true, retry, jp, put, fresh_ns, drop_ns.
+- Helpers are in `labs/kubernetes/runtime/lib.sh`: check, check_true, retry, jp, put, snapshot, unchanged, fresh_ns, drop_ns.
 - Give each question its own namespace (`<word>-qNN`) and folder (`/home/candidate/qNN`). Questions run
   four at a time in the harness. If a question must touch shared state (nodes, kube-system, cluster-wide
   objects others use), set `disruptive: true`; those run alone.
 - Verify behaviour: traffic, readiness, `auth can-i`, surviving data. Accept every valid solution.
 - Guard waits: only `retry` once the object exists, so a learner who did nothing gets an instant answer.
+- Safe guarded wait: `kubectl get X && retry 40 kubectl rollout status X --timeout=1s`.
+- When an answer must really depend on a source (a base, a chart), rebuild it from a changed temporary copy.
+- After a full run, read `wrong_answer_failed_on` in the report: a wrong answer must fail on its own mistake.
+- Try at least one different valid approach per question, and run the commands in `solution.md`.
 - `message` says what to look at. It must not give the answer away.
 - Use only the images in `versions.env` (`LAB_IMAGES`). Clusters must work without internet access.
 - Nodes are reached with `ssh controlplane`, `ssh node01`, `ssh node02`, from both containers.

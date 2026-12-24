@@ -12,11 +12,23 @@ export interface ModalProps {
 
 export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, className = 'max-w-lg' }) => {
   const ref = useRef<HTMLDivElement>(null);
+  // callers pass inline functions; a new one must not run the focus effect again
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
 
   useEffect(() => {
     if (!open) return;
+    const opener = document.activeElement;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close.current();
+      if (e.key !== 'Tab' || !ref.current) return;
+      const items = ref.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select, textarea');
+      const edge = e.shiftKey ? items[0] : items[items.length - 1];
+      if (document.activeElement === edge || !ref.current.contains(document.activeElement)
+        || (e.shiftKey && document.activeElement === ref.current)) {
+        e.preventDefault();
+        (e.shiftKey ? items[items.length - 1] : items[0])?.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
@@ -25,8 +37,9 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, cl
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
+      if (opener instanceof HTMLElement) opener.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -41,7 +54,7 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, cl
       <div
         ref={ref}
         tabIndex={-1}
-        className={`relative w-full ${className} rounded-2xl border border-border bg-surface p-6 shadow-glow-primary focus:outline-none`}
+        className={`relative w-full ${className} rounded-2xl border border-border bg-surface p-6 shadow-card focus:outline-none`}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           {title && <h2 className="font-display text-lg font-semibold text-content">{title}</h2>}

@@ -1,0 +1,12 @@
+id: q20
+title: Add a region on top of the production overlay
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, overlays, patches, PodDisruptionBudget]
+difficulty: hard
+weight: 7
+minutes: 9
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/#bases-and-overlays
+  - https://kubernetes.io/docs/tasks/run-application/configure-pdb/

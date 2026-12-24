@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main, v3]
+  pull_request:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # same as the backend image
+          cache: pip
+          cache-dependency-path: devops-lab-platform/**/requirements*.txt
+      - run: pip install -r devops-lab-platform/backend/requirements-dev.txt -r devops-lab-platform/lab-manager/requirements.txt
+      - name: Backend tests (embedded Postgres, fakeredis)
+        working-directory: devops-lab-platform/backend
+        run: PYTHONPATH="$PWD" python -m pytest tests/ -q
+      - name: Lab-manager tests
+        working-directory: devops-lab-platform/lab-manager
+        env:
+          DATABASE_URL: postgresql://x:x@127.0.0.1:1/x   # imported, never connected
+        run: PYTHONPATH="$PWD:$PWD/../backend" python -m pytest -q
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: devops-lab-platform/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: devops-lab-platform/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build   # includes tsc -b
+      - run: npm test
+
+  labs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pyyaml
+      - run: python devops-lab-platform/scripts/validate_lab_yaml.py --quiet
+      - run: ./labctl validate
+
+  # Proves every section lab on a real cluster. Needs Docker and privileged containers.
+  labs-nightly:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pyyaml
+      - name: Install the pinned kind release
+        run: |
+          . labs/kubernetes/versions.env
+          base=https://github.com/kubernetes-sigs/kind/releases/download/$KIND_VERSION
+          curl -fsSLO $base/kind-linux-amd64
+          curl -fsSL $base/kind-linux-amd64.sha256sum | sha256sum -c
+          sudo install -m755 kind-linux-amd64 /usr/local/bin/kind
+      - run: labs/kubernetes/runtime/build.sh
+      - name: Prove every lab
+        run: |
+          rc=0
+          for lab in labs/kubernetes/cka/*/; do ./labctl test "$(basename "$lab")" || rc=1; done
+          ./labctl report
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-reports
+          path: reports/labs

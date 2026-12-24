@@ -28,6 +28,13 @@ export default {
         warn: 'rgb(var(--c-warn) / <alpha-value>)',
         danger: 'rgb(var(--c-danger) / <alpha-value>)',
       },
+      // `primary` is a fill colour; as text it is too dark for AA in the dark theme
+      textColor: {
+        primary: {
+          DEFAULT: 'rgb(var(--c-primary-strong) / <alpha-value>)',
+          strong: 'rgb(var(--c-primary-strong) / <alpha-value>)',
+        },
+      },
       fontFamily: {
         display: ['"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif'],
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],

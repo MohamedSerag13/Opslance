@@ -1,0 +1,11 @@
+id: q13
+title: Build dev and prod from one base
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, overlays]
+difficulty: medium
+weight: 5
+minutes: 7
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/#bases-and-overlays
