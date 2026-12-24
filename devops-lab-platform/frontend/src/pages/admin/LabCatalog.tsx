@@ -70,7 +70,7 @@ export default function LabCatalog() {
     try {
       const res = await api.get('/admin/labs');
       setLabs(res.data);
-    } catch (e) {
+    } catch {
       setLabs([]);
     }
   };
@@ -106,7 +106,7 @@ export default function LabCatalog() {
       const res = await api.post('/admin/labs/sync');
       toast(`Labs synced — ${res.data.added} added, ${res.data.updated} updated.`, 'success');
       fetchLabs();
-    } catch (err) {
+    } catch {
       toast('Sync failed — make sure labs-repo/ is populated and mounted.', 'error');
     } finally {
       setSyncing(false);

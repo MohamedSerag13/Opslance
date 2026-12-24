@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import { Card, Badge, Button, Tabs, Input, Skeleton, EmptyState, useToast } from '../../components/ui';
-import { BlurFade, PulseBadge, cn } from '../../components/fx';
+import { BlurFade } from '../../components/fx';
 import { AlertTriangle, Save, ScrollText } from 'lucide-react';
 
 interface SettingsMeta {
@@ -88,7 +88,7 @@ export default function AdminSettings() {
       setData(res.data);
       setDraft(res.data.settings);
       setAudit(auditRes?.data ?? []);
-    } catch (err) {
+    } catch {
       setFailed(true);
     }
   };

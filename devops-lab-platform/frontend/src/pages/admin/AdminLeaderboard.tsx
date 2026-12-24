@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import { apiError } from '../../lib/apiError';
 import { Link } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 
@@ -32,7 +33,7 @@ export default function AdminLeaderboard() {
     try {
       const res = await api.get('/admin/students');
       setStudents(res.data);
-    } catch (err) {
+    } catch {
       alert('Failed to fetch students data');
     } finally {
       setLoading(false);
@@ -94,8 +95,8 @@ export default function AdminLeaderboard() {
       setShowPointsModal(false);
       setEditingStudent(null);
       setReason('');
-    } catch (err: any) {
-      alert('Failed to update points: ' + (err.response?.data?.detail || err.message));
+    } catch (err) {
+      alert('Failed to update points: ' + apiError(err, 'the request did not reach the server.'));
     } finally {
       setPointsLoading(false);
     }

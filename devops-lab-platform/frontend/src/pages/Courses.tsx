@@ -70,7 +70,7 @@ export default function Courses() {
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2" role="list" aria-label="Courses">
             {courses.map((course, i) => (
               <BlurFade key={course.id} delay={0.1 * (i + 1)} role="listitem">
-                <CourseCard course={course} index={i} />
+                <CourseCard course={course} />
               </BlurFade>
             ))}
           </div>

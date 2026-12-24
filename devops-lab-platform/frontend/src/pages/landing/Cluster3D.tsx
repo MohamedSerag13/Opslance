@@ -152,7 +152,7 @@ const Cluster3D: React.FC<{ className?: string; interactive?: boolean }> = ({
 
       // edges first — endpoints kept so packets can travel along them
       const projected = nodes.map((n) => project(lifted(n)));
-      edges.forEach(([a, b], ei) => {
+      edges.forEach(([a, b]) => {
         const pa = projected[a], pb = projected[b];
         const grad = ctx.createLinearGradient(pa.sx, pa.sy, pb.sx, pb.sy);
         grad.addColorStop(0, color('--c-primary', 0.5 * pa.persp));

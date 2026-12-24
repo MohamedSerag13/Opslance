@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, animate, useInView, useMotionValue, useReducedMotion, useTransform, type Variants, type HTMLMotionProps, type UseInViewOptions } from 'framer-motion';
 
 export { useReducedMotion };

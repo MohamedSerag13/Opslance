@@ -83,7 +83,7 @@ export default function StudentDetail() {
         .filter((r: { student_name: string }) => r.student_name === sRes.data.full_name)
         .slice(0, 20);
       setSubs(mine);
-    } catch (err) {
+    } catch {
       setFailed(true);
     }
   };
@@ -297,7 +297,7 @@ export default function StudentDetail() {
               <Button variant="accent" onClick={async () => {
                 try {
                   await confirm.action();
-                } catch (err) {
+                } catch {
                   toast('Action failed — check the backend logs.', 'error');
                 }
                 setConfirm(null);
