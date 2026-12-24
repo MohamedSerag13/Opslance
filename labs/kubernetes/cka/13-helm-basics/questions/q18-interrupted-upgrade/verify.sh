@@ -5,7 +5,7 @@ check "Settings of the current revision" "Platform 9 closes at 23:30, 1.28-alpin
 check "First revision in the history" "1" "$(helm -n $ns history gates -o json 2>/dev/null | jq -r '.[0].revision')" "The history must still contain revision 1."
 check_true "The Service is the original object" "never deleted" "Partners use the IP address of this Service. Was it created again?" test "$(jp $ns svc/gates '{.metadata.uid}')" = "$(cat /root/q18/service)"
 if [ "$(jp $ns deploy/gates '{.spec.template.spec.containers[0].image}')" = nginx:1.28-alpine ]; then
-  retry 60 kubectl -n $ns rollout status deploy/gates --timeout=1s
+  retry 40 kubectl -n $ns rollout status deploy/gates --timeout=1s
   retry 30 sh -c "[ \$(kubectl -n $ns get pod -l app=gates -o name | wc -l) = 1 ]" # until then an old Pod can answer
   retry 10 sh -c "kubectl get --raw /api/v1/namespaces/$ns/services/gates:80/proxy/ | grep -q 23:30"
 fi
