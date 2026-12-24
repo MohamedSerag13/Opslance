@@ -28,7 +28,7 @@ Each needs a regression test with its fix.
 ## Open
 - UI: no list of past attempts, no resolve button on mistakes, older pages not fully checked for contrast.
 - `upgrade` profile. `multi` and `bare` through labctl.
-- Ingress controller, Gateway API, metrics-server images are not baked in yet (labs 04, 05, 09, 12, 17).
+- Add-ons `gateway` (Traefik v3.8.3, Gateway API v1.7.0) and `metrics-server` proven on `multi` with real traffic, 101 s start.
 
 ## Decisions
 - Kubernetes v1.37, checked on the Linux Foundation page and FAQ on 2026-12-24.

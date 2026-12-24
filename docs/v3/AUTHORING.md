@@ -44,3 +44,7 @@ export KIND_BIN=/path/to/kind        # or have kind on PATH
 ./labctl test 14                                          # full run on a clean cluster writes reports/labs/
 ```
 At most two lab clusters run at once; `labctl` queues for a slot. Always bring your cluster down.
+
+Add-ons: `addons: [gateway, metrics-server]` in lab.yaml, or `labctl up NAME multi --addons gateway`.
+`gateway` gives IngressClass and GatewayClass `traefik`, reachable on every node at port 30080 (HTTP) and 30443
+(HTTPS). Gateway listeners use port 80 or 443. The Gateway shows no ADDRESS, so check `Programmed` and traffic.
