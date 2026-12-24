@@ -15,6 +15,7 @@ services:
   # secrets (the entrypoint skips its wait/sync extras unless DB_WAIT=1).
   # If this fails, `docker compose logs db-init` shows exactly which step and why.
   db-init:
+    image: ${COMPOSE_PROJECT_NAME:-opslance}-backend   # shared by db-init and backend
     build:
       context: ./backend
     command:
@@ -66,6 +67,7 @@ services:
     # Served internally to nginx
 
   backend:
+    image: ${COMPOSE_PROJECT_NAME:-opslance}-backend   # shared by db-init and backend
     build:
       context: ./backend
     # No published port: the backend is reachable only through nginx (:80),
