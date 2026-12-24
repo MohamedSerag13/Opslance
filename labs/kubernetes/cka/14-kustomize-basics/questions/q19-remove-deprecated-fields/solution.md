@@ -37,8 +37,9 @@ kubectl kustomize . | diff /tmp/before.yaml -
 
 ## YAML alternative
 
-`kustomize edit fix` converts everything except `vars`, but it lists the JSON patch first. Both patches set the same
-field, so the order decides the result. Move `grace.yaml` to the top again.
+`kustomize edit fix --vars` converts all five fields. It also writes a placeholder into the base, which the
+replacement then fills. But it lists the JSON patch first, and both patches set the same field, so the output
+changes. Move `grace.yaml` to the top again and compare.
 
 ## Why it works
 

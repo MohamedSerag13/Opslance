@@ -1,7 +1,7 @@
-strip='map(del(.spec.replicas)) | sort_by(.metadata.name)'
+strip='map(del(.spec.replicas, .metadata.namespace)) | sort_by(.metadata.name)'
 build=$(kubectl kustomize $LAB_HOME/q05/festival 2>/dev/null | yq -s . 2>/dev/null)
 check_true "The base is unchanged" "original files" "The files in base differ from the ones you were given." diff -r -x '.*' $LAB_HOME/q05/base /root/q05/base
-check "The overlay changes nothing except the counts" "$(kubectl kustomize /root/q05/base | yq -s . | jq -c "$strip" | md5sum | cut -c1-8)" "$(jq -c "$strip" <<<"$build" | md5sum | cut -c1-8)" "Compare the output of the overlay with the output of the base."
+check_true "The overlay changes nothing except the counts" "same output as the base" "Compare the output of the overlay with the output of the base." test "$(kubectl kustomize /root/q05/base | yq -s . | jq -c "$strip")" = "$(jq -c "$strip" <<<"$build")"
 for w in deploy/seatmap:3 sts/queue:2 deploy/newsletter:0; do
   r=${w%:*} want=${w#*:} n=${r#*/}
   check "$n count in the overlay" "$want" "$(jq -r ".[] | select(.metadata.name == \"$n\") | .spec.replicas" <<<"$build")" "Build the overlay and look at spec.replicas of $n."

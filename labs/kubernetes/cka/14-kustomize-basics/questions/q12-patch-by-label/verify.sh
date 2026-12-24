@@ -1,10 +1,10 @@
 state() { # name=annotation/grace for every workload on stdin
   jq -r 'map("\(.metadata.name)=\(.spec.template.metadata.annotations["stream.example/scrape"] // "-")/\(.spec.template.spec.terminationGracePeriodSeconds // "-")") | sort | join(" ")'
 }
-others() { jq -cS 'map(select(.metadata.name == "encoder" or .metadata.name == "sessions") | del(.metadata.namespace)) | sort_by(.metadata.name)' | md5sum | cut -c1-8; }
+others() { jq -cS 'map(select(.metadata.name == "encoder" or .metadata.name == "sessions") | del(.metadata.namespace)) | sort_by(.metadata.name)'; }
 build=$(kubectl kustomize $LAB_HOME/q12/monitored 2>/dev/null | yq -s . 2>/dev/null)
 check "Pod annotation and grace period per workload" "encoder=-/- gateway=true/10 player=true/10 sessions=-/-" "$(state <<<"$build")" "Build the overlay and look at the Pod template of each workload."
-check "encoder and sessions are the same as in the base" "$(kubectl kustomize /root/q12/base | yq -s . | others)" "$(others <<<"$build")" "Build the overlay and compare these two workloads with the base."
+check_true "encoder and sessions are the same as in the base" "no difference" "Build the overlay and compare these two workloads with the base." test "$(kubectl kustomize /root/q12/base | yq -s . | others)" = "$(others <<<"$build")"
 check_true "The base is unchanged" "original files" "The files in base differ from the ones you were given." diff -r -x '.*' $LAB_HOME/q12/base /root/q12/base
 # the same overlay on a base with one more edge Deployment
 t=$(mktemp -d); cp -r $LAB_HOME/q12/monitored $t/ 2>/dev/null; cp -r /root/q12/base $t/; cat /root/q12/future.yaml >> $t/base/workloads.yaml

@@ -7,9 +7,9 @@ sum() { # objects, count of planner, variables of planner
   kubectl kustomize $1 2>/dev/null | yq -s . 2>/dev/null | jq -r '(map(.kind + "/" + .metadata.name) | sort | join(" ")) + " | " +
     (.[] | select(.kind == "Deployment" and .metadata.name == "planner") | "\(.spec.replicas) " + ([.spec.template.spec.containers[0].env[]? | "\(.name)=\(.value)"] | sort | join(" ")))'
 }
-# an empty component must leave the overlays without any cache part
+# a component that only labels must leave the overlays without any cache part
 t=$(mktemp -d); cp -r $q/overlays $q/components $t/ 2>/dev/null; cp -r /root/q16/base $t/
-rm -rf $t/components/cache/*; printf 'apiVersion: kustomize.config.k8s.io/v1alpha1\nkind: Component\n' > $t/components/cache/kustomization.yaml
+rm -rf $t/components/cache/*; printf 'apiVersion: kustomize.config.k8s.io/v1alpha1\nkind: Component\nlabels:\n- pairs: {probe: x}\n' > $t/components/cache/kustomization.yaml
 for o in plus:1 studio:2; do
   n=${o%:*} r=${o#*:}
   check "Output of $n" "Deployment/cache Deployment/planner Service/cache | $r CACHE_HOST=cache OPENING_HOUR=6" "$(sum $q/overlays/$n)" "Build overlays/$n and read any error. Compare the objects and the variables of planner with the task."
