@@ -36,23 +36,20 @@ def get_students(group_id: Optional[str] = None, db: Session = Depends(get_db), 
 
 @router.post("", response_model=StudentOut)
 def create_student(data: StudentCreate, background_tasks: BackgroundTasks, db: Session = Depends(get_db), admin=Depends(require_admin)):
-    try:
-        if db.query(models.Student).filter(models.Student.email == data.email).first():
-            raise HTTPException(400, "Email already exists")
-        s = models.Student(
-            full_name=data.full_name,
-            email=data.email,
-            password_hash=get_password_hash(data.password),
-            group_id=data.group_id
-        )
-        db.add(s)
-        db.commit()
-        db.refresh(s)
-        
-        background_tasks.add_task(send_welcome_email_task, s.email, s.full_name)
-        return s
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"DEBUG ERROR: {str(e)}")
+    if db.query(models.Student).filter(models.Student.email == data.email).first():
+        raise HTTPException(400, "Email already exists")
+    s = models.Student(
+        full_name=data.full_name,
+        email=data.email,
+        password_hash=get_password_hash(data.password),
+        group_id=data.group_id
+    )
+    db.add(s)
+    db.commit()
+    db.refresh(s)
+
+    background_tasks.add_task(send_welcome_email_task, s.email, s.full_name)
+    return s
 
 @router.get("/{student_id}", response_model=StudentOut)
 def get_student(student_id: str, db: Session = Depends(get_db), admin=Depends(require_admin)):

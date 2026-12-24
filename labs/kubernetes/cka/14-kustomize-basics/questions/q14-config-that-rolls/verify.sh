@@ -16,6 +16,7 @@ check "ConfigMap used in the cluster" "$(vol $d)" "$live" "Compare the Deploymen
 get() { kubectl get --raw /api/v1/namespaces/news-q14/services/press:80/proxy/ 2>/dev/null; }
 if [ "$live" != front-page ]; then
   retry 40 kubectl -n news-q14 rollout status deploy/press --timeout=1s
+  retry 30 sh -c '[ "$(kubectl -n news-q14 get pod -l app=press -o name | wc -l)" = "$(kubectl -n news-q14 get deploy press -o jsonpath={.spec.replicas})" ]' # until then an old Pod can answer
   retry 10 sh -c 'kubectl get --raw /api/v1/namespaces/news-q14/services/press:80/proxy/ | grep -q "edition 42"'
 fi
 check "Page served by the Service" "Morning edition 42" "$(get)" "Request the page from the Service press in news-q14."
