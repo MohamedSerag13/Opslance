@@ -209,13 +209,14 @@ def test_v3_start_reports_stages_and_skips_disruptive_setup(db, make_session, mo
     s, prepared, stages = make_session("starting"), [], []
     monkeypatch.setattr(worker.labrt, "lab_dir", lambda lab_id: "x")
     monkeypatch.setattr(worker.labrt, "load_lab", lambda path: {
-        "profile": "single", "loaded": [{"id": "q01"}, {"id": "q02", "disruptive": True}]})
+        "profile": "single", "addons": ["gateway"], "loaded": [{"id": "q01"}, {"id": "q02", "disruptive": True}]})
 
     def see():
         db.expire_all()
         stages.append(s.stage)
 
-    def up(rid, profile, stage):
+    def up(rid, profile, stage, addons):
+        assert addons == ["gateway"]
         for text in ("Creating nodes", "Waiting for the control plane"):
             stage(text)
             see()

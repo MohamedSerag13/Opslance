@@ -244,7 +244,8 @@ def _start_v3(session_id, runtime_id, lab_dir, stage) -> str:
     deadline = time.time() + HOST_FULL_WAIT
     while True:
         try:
-            labrt.up(runtime_id, lab["profile"], stage=lambda text: stage(stages[text]))
+            labrt.up(runtime_id, lab["profile"], stage=lambda text: stage(stages.get(text, "control_plane")),
+                     addons=lab.get("addons", ()))
             break
         except labrt.HostFull:
             if not _update_session(session_id, stage="queued", error=HOST_FULL):
