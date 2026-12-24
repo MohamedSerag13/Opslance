@@ -1,0 +1,11 @@
+id: q03
+title: Run a renamed trial copy beside the original
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, namePrefix, nameSuffix]
+difficulty: easy
+weight: 4
+minutes: 4
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/#setting-cross-cutting-fields

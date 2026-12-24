@@ -1,0 +1,12 @@
+id: q11
+title: Strip debug tools from the production overlay
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, patches, delete-directive]
+difficulty: medium
+weight: 5
+minutes: 5
+type: hands-on
+disruptive: false
+docs:
+  - https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/
+  - https://github.com/kubernetes/community/blob/master/contributors/devel/sig-api-machinery/strategic-merge-patch.md

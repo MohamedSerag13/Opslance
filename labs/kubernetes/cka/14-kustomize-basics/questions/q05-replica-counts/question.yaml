@@ -1,0 +1,11 @@
+id: q05
+title: Scale three workloads for a festival
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, replicas]
+difficulty: easy
+weight: 4
+minutes: 3
+type: hands-on
+disruptive: false
+docs:
+  - https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/replicas/

@@ -1,0 +1,12 @@
+id: q15
+title: Generate a Secret for another team
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, secretGenerator, generatorOptions]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/configmap-secret/managing-secret-using-kustomize/
+  - https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/generatoroptions/
