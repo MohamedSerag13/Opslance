@@ -12,6 +12,7 @@ const Landing = lazyPage(() => import('./pages/landing/Landing'));
 const Login = lazyPage(() => import('./pages/Login'));
 const StudentDashboard = lazyPage(() => import('./pages/StudentDashboard'));
 const LabRunner = lazyPage(() => import('./pages/LabRunner'));
+const Mistakes = lazyPage(() => import('./pages/Mistakes'));
 const Progress = lazyPage(() => import('./pages/Progress'));
 const Achievements = lazyPage(() => import('./pages/Achievements'));
 const Leaderboard = lazyPage(() => import('./pages/Leaderboard'));
@@ -96,6 +97,7 @@ function App() {
           <Route path="/labs/:id" element={<ProtectedRoute><LabRedirect /></ProtectedRoute>} />
           <Route path="/labs/:id/run" element={<ProtectedRoute><LabRunner /></ProtectedRoute>} />
           <Route path="/progress" element={<ProtectedRoute><Progress /></ProtectedRoute>} />
+          <Route path="/mistakes" element={<ProtectedRoute><Mistakes /></ProtectedRoute>} />
           <Route path="/achievements" element={<ProtectedRoute><Achievements /></ProtectedRoute>} />
           <Route path="/leaderboard" element={<ProtectedRoute><Leaderboard /></ProtectedRoute>} />
           <Route path="/billing" element={<ProtectedRoute><Billing /></ProtectedRoute>} />

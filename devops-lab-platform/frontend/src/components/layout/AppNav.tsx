@@ -8,6 +8,7 @@ const NAV_LINKS = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/courses', label: 'Courses' },
   { to: '/progress', label: 'Progress' },
+  { to: '/mistakes', label: 'Mistakes' },
   { to: '/achievements', label: 'Achievements' },
   { to: '/leaderboard', label: 'Leaderboard' },
   { to: '/billing', label: 'Billing' },

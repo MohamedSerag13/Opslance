@@ -56,6 +56,7 @@ export const CommandPalette: React.FC<{ open: boolean; onClose: () => void }> = 
       { id: 'nav-dashboard', label: 'Dashboard', group: 'Go to', hint: '/', run: go('/dashboard') },
       { id: 'nav-courses', label: 'Courses', group: 'Go to', hint: 'c', run: go('/courses') },
       { id: 'nav-progress', label: 'Progress', group: 'Go to', run: go('/progress') },
+      { id: 'nav-mistakes', label: 'Mistakes', group: 'Go to', run: go('/mistakes') },
       { id: 'nav-achievements', label: 'Achievements', group: 'Go to', run: go('/achievements') },
       { id: 'nav-leaderboard', label: 'Leaderboard', group: 'Go to', run: go('/leaderboard') },
       { id: 'nav-billing', label: 'Billing & plan', group: 'Go to', run: go('/billing') },

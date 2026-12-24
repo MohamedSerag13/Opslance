@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { Link } from 'react-router-dom';
+import { AlertTriangle, History } from 'lucide-react';
 import AppNav from '../components/layout/AppNav';
 import { Card, Badge, Button, Tabs, Skeleton, EmptyState, ProgressRing } from '../components/ui';
+import ReadinessPanel from '../components/ReadinessPanel';
 import Heatmap from '../components/dashboard/Heatmap';
 import type { dashboardData } from './dashboard-types';
 
@@ -96,7 +98,7 @@ export default function Progress() {
         <AppNav />
         <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
           <EmptyState
-            icon={<span className="text-2xl">⚠️</span>}
+            icon={<AlertTriangle />}
             title="Couldn't load your progress"
             description="The backend didn't respond. Check your connection and try again."
             action={<Button variant="primary" onClick={fetchData}>Retry</Button>}
@@ -150,6 +152,8 @@ export default function Progress() {
           ))}
         </div>
 
+        <ReadinessPanel />
+
         {/* learning tracks summary */}
         <section aria-label="Learning track progress" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {tracks.map((t) => (
@@ -201,7 +205,7 @@ export default function Progress() {
           <Card className="mt-4 overflow-hidden p-0">
             {history.length === 0 ? (
               <EmptyState
-                icon={<span className="text-2xl">🗂️</span>}
+                icon={<History />}
                 title={allRows.length === 0 ? 'No submissions yet' : 'Nothing matches this filter'}
                 description={allRows.length === 0
                   ? 'Pass your first lab and it will show up here with score, hints and time spent.'
