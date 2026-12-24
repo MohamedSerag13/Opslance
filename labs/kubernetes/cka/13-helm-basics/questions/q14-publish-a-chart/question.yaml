@@ -1,0 +1,13 @@
+id: q14
+title: Repair, package and publish a chart
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, lint, package, repo index]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/helm/helm_package/
+  - https://helm.sh/docs/helm/helm_repo_index/
+  - https://helm.sh/docs/topics/charts/#the-chartyaml-file

@@ -1,0 +1,11 @@
+id: q05
+title: Recover the lost files of a release
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, get values, get manifest, get notes]
+difficulty: easy
+weight: 4
+minutes: 3
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/helm/helm_get/

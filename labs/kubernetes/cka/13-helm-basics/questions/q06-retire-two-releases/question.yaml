@@ -1,0 +1,12 @@
+id: q06
+title: Retire two releases in different ways
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, uninstall, release history]
+difficulty: easy
+weight: 4
+minutes: 3
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/helm/helm_uninstall/
+  - https://helm.sh/docs/intro/using_helm/#helm-uninstall-uninstalling-a-release

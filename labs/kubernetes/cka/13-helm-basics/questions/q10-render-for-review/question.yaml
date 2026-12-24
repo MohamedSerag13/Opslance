@@ -1,0 +1,11 @@
+id: q10
+title: Render a chart for a change review
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, template, show-only]
+difficulty: medium
+weight: 5
+minutes: 5
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/helm/helm_template/

@@ -1,0 +1,12 @@
+id: q02
+title: Install a release with your own settings
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, install, values, namespace]
+difficulty: easy
+weight: 4
+minutes: 4
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/intro/using_helm/#customizing-the-chart-before-installing
+  - https://helm.sh/docs/helm/helm_install/

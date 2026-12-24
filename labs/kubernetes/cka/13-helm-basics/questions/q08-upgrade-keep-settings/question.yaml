@@ -1,0 +1,11 @@
+id: q08
+title: Move to a new major chart and keep the settings
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, upgrade, reuse values]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/helm/helm_upgrade/

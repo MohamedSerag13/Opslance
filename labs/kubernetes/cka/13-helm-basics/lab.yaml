@@ -1,0 +1,26 @@
+title: Helm Basics
+section: 13
+profile: single
+time_limit_minutes: 120
+pass_mark: 66
+questions:
+  - q01-connect-a-repository
+  - q02-first-install
+  - q03-inspect-a-chart
+  - q04-release-audit
+  - q05-recover-release-files
+  - q06-retire-two-releases
+  - q07-pinned-with-values-file
+  - q08-upgrade-keep-settings
+  - q09-rollback-to-approved
+  - q10-render-for-review
+  - q11-chart-does-not-render
+  - q12-settings-without-effect
+  - q13-missing-required-values
+  - q14-publish-a-chart
+  - q15-settings-of-a-subchart
+  - q16-add-a-dependency
+  - q17-crd-in-a-chart
+  - q18-interrupted-upgrade
+  - q19-adopt-a-running-app
+  - q20-failed-upgrade-hook

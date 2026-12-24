@@ -1,0 +1,12 @@
+id: q12
+title: Find out why settings have no effect
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, values, templates, upgrade]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/chart_template_guide/values_files/
+  - https://helm.sh/docs/chart_template_guide/functions_and_pipelines/#using-the-default-function

@@ -1,0 +1,12 @@
+id: q01
+title: Find the chart that ships an application version
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, repositories, chart version, app version]
+difficulty: easy
+weight: 4
+minutes: 4
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/intro/using_helm/#helm-repo-working-with-repositories
+  - https://helm.sh/docs/helm/helm_search_repo/

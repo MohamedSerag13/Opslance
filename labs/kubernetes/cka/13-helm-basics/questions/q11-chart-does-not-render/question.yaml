@@ -1,0 +1,12 @@
+id: q11
+title: Repair a chart that does not render
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, templates, debugging, indentation]
+difficulty: medium
+weight: 5
+minutes: 7
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/chart_template_guide/debugging/
+  - https://helm.sh/docs/chart_template_guide/named_templates/

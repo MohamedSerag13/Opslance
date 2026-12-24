@@ -1,0 +1,12 @@
+id: q17
+title: Upgrade a chart whose resource type has changed
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, CustomResourceDefinition, upgrade]
+difficulty: hard
+weight: 7
+minutes: 9
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/chart_best_practices/custom_resource_definitions/
+  - https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/

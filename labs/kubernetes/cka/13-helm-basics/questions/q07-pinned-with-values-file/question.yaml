@@ -1,0 +1,12 @@
+id: q07
+title: Install the newest chart of an approved line
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, install, values file, version pinning]
+difficulty: medium
+weight: 5
+minutes: 5
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/helm/helm_install/
+  - https://helm.sh/docs/chart_best_practices/dependencies/#versions

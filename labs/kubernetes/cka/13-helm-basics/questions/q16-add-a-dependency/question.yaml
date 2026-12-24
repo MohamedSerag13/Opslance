@@ -1,0 +1,12 @@
+id: q16
+title: Add an optional store to a chart as a dependency
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, dependencies, alias, condition, version constraints]
+difficulty: hard
+weight: 6
+minutes: 9
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/topics/charts/#chart-dependencies
+  - https://helm.sh/docs/helm/helm_dependency_update/

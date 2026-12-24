@@ -1,0 +1,11 @@
+id: q15
+title: Change the settings of a subchart
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, subcharts, global values, upgrade]
+difficulty: medium
+weight: 5
+minutes: 5
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/chart_template_guide/subcharts_and_globals/

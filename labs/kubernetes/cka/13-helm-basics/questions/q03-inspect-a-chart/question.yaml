@@ -1,0 +1,12 @@
+id: q03
+title: Read a chart before you install it
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, show values, chart metadata]
+difficulty: easy
+weight: 4
+minutes: 4
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/helm/helm_show/
+  - https://helm.sh/docs/topics/charts/#the-chartyaml-file

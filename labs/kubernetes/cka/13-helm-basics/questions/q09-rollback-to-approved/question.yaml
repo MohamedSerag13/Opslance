@@ -1,0 +1,12 @@
+id: q09
+title: Return to the revision that was approved
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, history, rollback]
+difficulty: medium
+weight: 5
+minutes: 4
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/helm/helm_rollback/
+  - https://helm.sh/docs/helm/helm_history/

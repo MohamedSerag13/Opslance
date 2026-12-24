@@ -1,0 +1,12 @@
+id: q13
+title: Give a chart the values it insists on
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, required values, value types]
+difficulty: medium
+weight: 5
+minutes: 5
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/howto/charts_tips_and_tricks/#using-the-required-function
+  - https://helm.sh/docs/chart_best_practices/values/#make-types-clear

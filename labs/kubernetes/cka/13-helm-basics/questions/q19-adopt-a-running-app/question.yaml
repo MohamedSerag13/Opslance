@@ -1,0 +1,12 @@
+id: q19
+title: Bring a hand-made app under Helm without downtime
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, ownership, adoption, field conflicts]
+difficulty: hard
+weight: 6
+minutes: 9
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/helm/helm_install/
+  - https://kubernetes.io/docs/reference/using-api/server-side-apply/#conflicts

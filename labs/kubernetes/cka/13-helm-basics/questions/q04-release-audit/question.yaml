@@ -1,0 +1,11 @@
+id: q04
+title: Audit the releases of three teams
+domain: Cluster Architecture, Installation & Configuration
+topics: [helm, list, release status, namespaces]
+difficulty: easy
+weight: 4
+minutes: 4
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/helm/helm_list/
