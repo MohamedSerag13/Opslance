@@ -1,4 +1,5 @@
 fresh_ns kiln-q10
+retry 30 kubectl -n kiln-q10 get sa default  # plain Pods are refused until it exists
 mkdir -p "$LAB_HOME/q10"; chown 1500:1500 "$LAB_HOME/q10"
 burn='trap "exit 0" TERM; while :; do :; done' idle='trap "exit 0" TERM; while :; do sleep 1; done'
 pod() { # NAME LINE MAIN SIDE CPU_REQUEST
