@@ -130,6 +130,8 @@ services:
       # lab containers (resolved by the host Docker daemon). Leave empty to
       # auto-detect it from this container's mount table (worker.py).
       - LABS_HOST_PATH=${LABS_HOST_PATH:-}
+      # CKA lab clusters on this host at once (each needs about 1-2 GB of RAM)
+      - LAB_MAX_CLUSTERS=${LAB_MAX_CLUSTERS:-2}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${LABS_HOST_PATH:-../labs}:/labs-repo:ro

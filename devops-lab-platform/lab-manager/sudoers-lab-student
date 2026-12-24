@@ -1,9 +1,10 @@
 # /etc/sudoers.d/lab-student
 # Managed by Opslance lab-manager — DO NOT EDIT MANUALLY
 #
-# Grants the 'intern' user passwordless sudo for a safe whitelist of commands.
-# All other commands are implicitly denied because this file does NOT grant
-# full sudo and the base sudoers has no wildcard rule for 'intern'.
+# Gives the 'intern' user passwordless sudo for EVERY command. This is not a
+# restriction: the learner is root in the lab container, because many labs need
+# it. What limits the learner is the container itself (dropped capabilities, no
+# network, resource limits, never privileged): see _harden_compose in worker.py.
 
 # Suppress "unable to resolve host" warning — containers have no DNS for their
 # own hostname (network_mode: none). The fqdn option causes sudo to call
@@ -11,10 +12,4 @@
 # the warning entirely without needing any /etc/hosts changes.
 Defaults !fqdn
 
-# ── Full passwordless sudo access ─────────────────────────────────────────────
 intern ALL=(ALL) NOPASSWD: ALL
-
-# ── Security note ─────────────────────────────────────────────────────────────
-# The 'intern' user is granted full passwordless sudo privileges for all commands
-# to enable unrestricted learning and exploration across all labs.
-

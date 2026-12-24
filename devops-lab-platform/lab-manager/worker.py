@@ -1,16 +1,24 @@
+"""Lab-manager worker: starts, stops and cleans up lab environments.
+
+Every environment is named by the session's stored runtime_id ("s-<session id hex>").
+v3 section labs run in labrt (kind); Linux and weekly labs run in Docker Compose.
+"""
 import redis
 import os
 import json
+import threading
 import time
 import re
 import socket
 import docker
 import yaml
 import traceback
-from sqlalchemy.orm import Session
-from sqlalchemy import create_engine
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from database import SessionLocal
+import labrt
 import models
+import settings_service
 from datetime import datetime, timedelta, timezone
 import subprocess
 import shutil
@@ -21,6 +29,26 @@ try:
 except Exception as _docker_err:  # unit tests / daemons without docker
     docker_client = None
     print(f"[worker] Docker daemon unavailable: {_docker_err}")
+
+COMPOSE_LABEL = "com.docker.compose.project"
+LAB_SRC_LABEL = "opslance.lab-src"      # lab folder under the labs repo; api.py grades from it
+RUNTIMES_KEY = "lab_runtimes"           # Redis set: every environment this platform created and has not removed
+LIVE = ("starting", "running", "submitted")
+MAX_STARTS = int(os.getenv("LAB_MAX_PARALLEL_STARTS", "4"))
+HOST_FULL_WAIT = 30                     # seconds a start waits for a slot, e.g. one that is being freed right now
+HOST_FULL = "The lab host is full right now. Wait for another lab to finish, then try again."
+START_FAILED = "The lab environment could not start. Please launch it again."
+
+_locks = defaultdict(threading.Lock)    # runtime id -> lock: start and stop of one environment never overlap
+
+
+class Cancelled(Exception):
+    """The session was stopped or deleted while its environment was starting."""
+
+
+class StartError(RuntimeError):
+    """A start failure whose text is safe to show to the learner."""
+
 
 SUDOERS_HOST_PATH = os.path.join(os.path.dirname(__file__), "sudoers-lab-student")
 SUDOERS_CONTAINER_PATH = "/etc/sudoers.d/lab-student"
@@ -53,18 +81,17 @@ def _resolve_labs_host_path(mountinfo_path: str = "/proc/self/mountinfo") -> str
 
 
 def _inject_sudoers(container_name: str) -> None:
-    """Copy the restricted sudoers whitelist into a running lab container.
+    """Give the ``intern`` user passwordless sudo for every command.
 
-    This replaces the broad ``NOPASSWD:ALL`` rule baked into each lab
-    Dockerfile with a tightly-scoped whitelist so students can only sudo
-    whitelisted, safe commands.
+    This is NOT a restriction: the learner is root inside the lab container, and
+    many labs need that. The container is the boundary (see _harden_compose).
 
     Steps performed:
       1. ``docker cp``  — copy the file in
       2. ``chmod 0440`` — required by sudo (world-unreadable)
       3. ``chown root:root`` — must be owned by root
-      4. Strip the dangerous ``NOPASSWD:ALL`` line from ``/etc/sudoers``
-         that each lab Dockerfile appends for the ``intern`` user.
+      4. Strip any ``NOPASSWD:ALL`` line for ``intern`` from ``/etc/sudoers``,
+         so the copied file is the only rule.
     """
     sudoers_src = SUDOERS_HOST_PATH
     if not os.path.exists(sudoers_src):
@@ -72,7 +99,7 @@ def _inject_sudoers(container_name: str) -> None:
         return
 
     try:
-        # 1. Copy the whitelist file into the container
+        # 1. Copy the sudoers file into the container
         subprocess.run(
             ["docker", "cp", sudoers_src, f"{container_name}:{SUDOERS_CONTAINER_PATH}"],
             check=True,
@@ -87,8 +114,8 @@ def _inject_sudoers(container_name: str) -> None:
             ["docker", "exec", container_name, "chown", "root:root", SUDOERS_CONTAINER_PATH],
             check=True,
         )
-        # 3. Remove the dangerously-broad NOPASSWD:ALL line from /etc/sudoers
-        #    that each lab Dockerfile appends (e.g. "intern ALL=(ALL) NOPASSWD:ALL")
+        # 3. Remove a duplicate rule from /etc/sudoers
+        #    (e.g. "intern ALL=(ALL) NOPASSWD:ALL")
         subprocess.run(
             [
                 "docker", "exec", container_name,
@@ -101,7 +128,7 @@ def _inject_sudoers(container_name: str) -> None:
         # Note: "unable to resolve host" is suppressed via "Defaults !log_host" in
         #       sudoers-lab-student rather than patching /etc/hosts, which is unreliable
         #       when the container runs with network_mode: none.
-        print(f"[sudoers] Restricted sudoers whitelist injected into {container_name}")
+        print(f"[sudoers] passwordless sudo enabled in {container_name}")
     except subprocess.CalledProcessError as exc:
         print(f"[sudoers] ERROR injecting sudoers into {container_name}: {exc}")
 
@@ -150,62 +177,145 @@ def _labs_host_path() -> str:
     return None
 
 
+def _update_session(session_id, only=("starting",), **fields) -> bool:
+    """Update a session that is still in one of the given states. False = it is not."""
+    with SessionLocal() as db:
+        n = db.query(models.LabSession).filter(
+            models.LabSession.id == session_id, models.LabSession.status.in_(only),
+        ).update(fields, synchronize_session=False)
+        db.commit()
+        return bool(n)
+
+
 def start_lab(data):
-    """Wrapper: any start failure must be loud in the logs AND expire the
-    session, so the UI stops polling a 'starting' session forever."""
-    session_id = data.get("session_id")
-    try:
-        _start_lab_impl(data)
-    except Exception:
-        print(f"[start_lab] FAILED for session {session_id} - traceback follows")
-        traceback.print_exc()
+    """Start one environment. Safe to run twice: only a session that is still 'starting' starts."""
+    session_id, runtime_id, lab_id = data["session_id"], data["runtime_id"], data["lab_id"]
+    with _locks[runtime_id]:
+        if not _update_session(session_id, stage="queued"):
+            print(f"[start_lab] {session_id} was cancelled or is already up - nothing to start")
+            return
+        redis_client.sadd(RUNTIMES_KEY, runtime_id)
+
+        def stage(name):
+            if not _update_session(session_id, stage=name, error=None):
+                raise Cancelled()
+
         try:
-            db = SessionLocal()
-            s = db.query(models.LabSession).filter_by(id=session_id).first()
-            if s and s.status == "starting":
-                s.status = "expired"
-                db.commit()
-                print(f"[start_lab] session {session_id} marked expired")
-            db.close()
-        except Exception:
-            print("[start_lab] could not mark the session expired after failure")
+            lab_dir = labrt.lab_dir(lab_id)
+            container = (_start_v3(session_id, runtime_id, lab_dir, stage) if lab_dir
+                         else _start_compose(runtime_id, lab_id, stage))
+            if _mark_running(session_id, container):
+                return
+            print(f"[start_lab] {session_id} was cancelled while starting")
+        except Cancelled:
+            print(f"[start_lab] {session_id} was cancelled while starting")
+        except labrt.HostFull as e:
+            print(f"[start_lab] {session_id} stays queued: {e}")
+        except Exception as e:
+            print(f"[start_lab] FAILED for session {session_id} - traceback follows")
+            traceback.print_exc()
+            _update_session(session_id, status="expired", stage="failed",
+                            error=str(e) if isinstance(e, StartError) else START_FAILED)
+        _destroy(runtime_id)
 
 
-def _start_lab_impl(data):
+def _mark_running(session_id, container_name) -> bool:
+    with SessionLocal() as db:
+        session = db.query(models.LabSession).filter_by(
+            id=session_id, status="starting").with_for_update().first()
+        if not session:
+            return False
+        settings_service.invalidate_cache()  # admins change limits in another process
+        tier = session.student.subscription_tier
+        minutes = int(settings_service.tier_setting(db, "default_session_minutes", tier))
+        print(f"[session] TTL set to {minutes} min for lab {session.lab_id} (tier: {tier})")
+        session.container_name = container_name
+        session.status, session.stage, session.error = "running", "ready", None
+        session.expires_at = _utcnow() + timedelta(minutes=minutes)
+        session.last_activity_at = _utcnow()
+        db.commit()
+        return True
 
-    session_id = data["session_id"]
-    student_id = data["student_id"]
-    short_student_id = data["short_student_id"]
-    lab_id = data["lab_id"]
-    student_name = data.get("student_name", "student")
-    
-    sanitized_name = re.sub(r'[^a-zA-Z0-9]', '', student_name).lower()
-    if not sanitized_name:
-        sanitized_name = "student"
-    project_name = f"{sanitized_name}-{short_student_id}"
-    
-    # US-004 — Enforce one active session per student
-    db_check = SessionLocal()
-    try:
-        old_sessions = db_check.query(models.LabSession).filter(
-            models.LabSession.student_id == student_id,
-            models.LabSession.status == "running",
-            models.LabSession.id != session_id,
-        ).all()
-        for old in old_sessions:
-            print(f"[evict] stopping old session {old.id} to start {session_id}")
-            old.status = "expired"
-            db_check.commit()
-            stop_lab({
-                "student_id": str(old.student_id),
-                "lab_id": old.lab_id,
-            })
-    except Exception as e:
-        print(f"Error evicting old sessions: {e}")
-        db_check.rollback()
-    finally:
-        db_check.close()
-    
+
+def _start_v3(session_id, runtime_id, lab_dir, stage) -> str:
+    """kind cluster + workstation + grader, then every question that may be prepared up front."""
+    lab = labrt.load_lab(lab_dir)
+    stages = {"Creating nodes": "creating_nodes", "Waiting for the control plane": "control_plane"}
+    deadline = time.time() + HOST_FULL_WAIT
+    while True:
+        try:
+            labrt.up(runtime_id, lab["profile"], stage=lambda text: stage(stages[text]))
+            break
+        except labrt.HostFull:
+            if not _update_session(session_id, stage="queued", error=HOST_FULL):
+                raise Cancelled()
+            if time.time() > deadline:
+                raise
+            time.sleep(5)
+
+    stage("preparing_questions")
+
+    def prepare(q):
+        try:
+            labrt.setup(runtime_id, q)
+        except Exception as e:
+            traceback.print_exc()
+            raise StartError(f"Question {q['id']} could not be prepared. Please launch the lab again.") from e
+
+    # disruptive questions break the cluster for the others: injected when the learner opens them
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(prepare, [q for q in lab["loaded"] if not q.get("disruptive")]))
+    return f"{labrt.name(runtime_id)}-ws"
+
+
+def _harden_compose(compose: dict, lab_limits: dict, lab_id: str, lab_src: str) -> None:
+    """Apply limits and isolation in place. The first service is the learner's workstation."""
+    cpu = str(lab_limits.get("cpu", "0.1"))
+    memory = str(lab_limits.get("memory", "100m"))
+    pids = int(lab_limits.get("pids", 50))
+    cluster_lab = bool(lab_limits.get("privileged", False))
+    for i, (name, svc) in enumerate(compose["services"].items()):
+        svc.pop("container_name", None)
+        if i == 0:
+            labels = svc.get("labels") or {}
+            if isinstance(labels, list):
+                labels = dict(label.split("=", 1) for label in labels)
+            svc["labels"] = {**labels, LAB_SRC_LABEL: lab_src}
+        if "build" in svc:
+            # one shared image per lab; the default name would leave a new image behind per session
+            svc.setdefault("image", f"opslance-lab/{lab_id}-{name}")
+        if cluster_lab:
+            # Only the k3s server may be privileged, and only when its compose file says so.
+            # Never the workstation: the learner is root there, and that is a path to the host.
+            svc["privileged"] = i > 0 and svc.get("privileged") is True
+            svc.pop("network_mode", None)
+        else:
+            svc.pop("privileged", None)
+            svc.setdefault("deploy", {})["resources"] = {
+                "limits": {"cpus": cpu, "memory": memory, "pids": pids},
+                "reservations": {"cpus": str(float(cpu) / 2), "memory": "32m"},
+            }
+            svc["pids_limit"] = pids
+            ulimits = svc.setdefault("ulimits", {})
+            ulimits["nproc"] = {"soft": pids, "hard": pids}
+            ulimits["nofile"] = {"soft": 256, "hard": 512}
+            svc["network_mode"] = str(lab_limits.get("network", "none"))
+            svc["cap_drop"] = ["ALL"]
+            # CHOWN, SETUID, SETGID are required for sudo's SUID mechanism. The learner has
+            # full sudo, so these dropped capabilities are what limits root in the container.
+            # AUDIT_WRITE silences "unable to send audit message" warnings from sudo.
+            svc["cap_add"] = ["CHOWN", "SETUID", "SETGID", "AUDIT_WRITE"]
+        # Keep terminal containers alive: compose CMDs like plain
+        # `bash` exit immediately without a TTY, which would break
+        # the websocket terminal and grading.
+        svc["tty"] = True
+        svc["stdin_open"] = True
+
+
+def _start_compose(project_name, lab_id, stage) -> str:
+    """Linux and weekly labs. Returns the workstation container name."""
+    stage("creating_nodes")
+
     # 1. Find correct lab files
     src = None
     cache_key = f"lab_src:{lab_id}"
@@ -236,7 +346,7 @@ def _start_lab_impl(data):
         )
     print(f"[start_lab] found lab dir {src}")
 
-    dest = f"/tmp/lab-envs/{student_id}-{lab_id}"
+    dest = _env_dir(project_name)
     # Always copy fresh to avoid stale files from previous failures
     shutil.copytree(src, dest, dirs_exist_ok=True)
 
@@ -250,9 +360,6 @@ def _start_lab_impl(data):
         with open(compose_path, "r") as f:
             content = f.read()
             
-        # Strip container_name
-        content = re.sub(r'^\s*container_name:.*$', '', content, flags=re.MULTILINE)
-        
         # Rewrite relative bind mounts e.g. - ./solution:/solution:ro -> - /absolute/host/path/solution:/solution:ro
         # We look for lines like `      - ./something:` or `- "./something:"`
         if re.search(r'^(\s*-\s*["\']?)\./', content, flags=re.MULTILINE):
@@ -284,56 +391,12 @@ def _start_lab_impl(data):
             except Exception as e:
                 print(f"Error reading metadata.json for limits: {e}")
 
-        defaults = {
-            "cpu":     str(lab_limits.get("cpu", "0.1")),
-            "memory":  str(lab_limits.get("memory", "100m")),
-            "pids":    int(lab_limits.get("pids", 50)),
-            "network": str(lab_limits.get("network", "none")),
-        }
-
-        try:
-            compose = yaml.safe_load(content)
-            # metadata.json may opt a lab out of the default lockdown via
-            # resource_limits.privileged — k3s-based labs need privileged
-            # containers, real service networking and generous resources.
-            privileged_lab = bool(lab_limits.get("privileged", False))
-            for svc in compose.get("services", {}).values():
-                if privileged_lab:
-                    svc["privileged"] = True
-                    svc.pop("network_mode", None)
-                else:
-                    deploy = svc.setdefault("deploy", {})
-                    deploy["resources"] = {
-                        "limits":       {"cpus": defaults["cpu"], "memory": defaults["memory"], "pids": defaults["pids"]},
-                        "reservations": {"cpus": str(float(defaults["cpu"]) / 2), "memory": "32m"},
-                    }
-                    svc["pids_limit"] = defaults["pids"]
-                    ulimits = svc.setdefault("ulimits", {})
-                    ulimits["nproc"] = {"soft": defaults["pids"], "hard": defaults["pids"]}
-                    ulimits["nofile"] = {"soft": 256, "hard": 512}
-                    svc["network_mode"] = defaults["network"]
-                    svc["cap_drop"] = ["ALL"]
-                    # CHOWN, SETUID, SETGID are required for sudo's SUID mechanism.
-                    # Privilege scope is enforced via /etc/sudoers.d/lab-student (whitelist)
-                    # rather than no-new-privileges, which would block sudo entirely.
-                    # AUDIT_WRITE silences "unable to send audit message" warnings from sudo.
-                    svc["cap_add"] = ["CHOWN", "SETUID", "SETGID", "AUDIT_WRITE"]
-                # Keep terminal containers alive: compose CMDs like plain
-                # `bash` exit immediately without a TTY, which would break
-                # the websocket terminal and the /check.sh verification exec.
-                svc["tty"] = True
-                svc["stdin_open"] = True
-
-            if privileged_lab:
-                print("[limits] privileged lab mode: k3s resources unlocked")
-
-            content = yaml.dump(compose)
-        except Exception as e:
-            print(f"Failed to inject resource limits: {e}")
-        
+        # An unhardened lab must not start, so errors here fail the start.
+        compose = yaml.safe_load(content)
+        _harden_compose(compose, lab_limits, lab_id, rel_path)
         with open(compose_path, "w") as f:
-            f.write(content)
-    
+            yaml.safe_dump(compose, f, sort_keys=False)
+
     # 2. Run docker-compose up
     try:
         print(f"[start_lab] running docker-compose up for {project_name} "
@@ -368,184 +431,162 @@ def _start_lab_impl(data):
     except Exception:
         container_name = f"{project_name}-{first_service or '1'}-1"
     
-    # ── Inject restricted sudoers whitelist ──────────────────────────────────
-    # Replace the broad NOPASSWD:ALL baked into lab Dockerfiles with a
-    # tightly scoped whitelist that only allows safe commands.
     _inject_sudoers(container_name)
+    # The answers must not stay where the learner is root. api.py pipes the checker in to grade.
+    labrt.run("docker", "exec", "-u", "root", container_name,
+              "rm", "-f", "/check.sh", "/opt/ckalib/check_lib.sh")
+    return container_name
 
-    # Update DB
-    db = SessionLocal()
-    session = db.query(models.LabSession).filter_by(id=session_id).first()
-    if session:
-        session.container_name = container_name
-        session.status = "running"
-        
-        # Hard expiry: admin-configured TTL per tier, with the historic defaults
-        # (30 min free / 2 h pro) as fallback when settings can't be read.
-        student_tier = (session.student.subscription_tier or "free") if (session.student and session.student.subscription_tier) else "free"
-        try:
-            import settings_service
-            ttl_minutes = int(settings_service.get_setting(
-                db, "default_session_minutes_pro" if student_tier == "pro" else "default_session_minutes_free"))
-        except Exception:
-            ttl_minutes = 120 if student_tier == "pro" else 30
 
-        print(f"[session] TTL set to {ttl_minutes} min for lab {lab_id} (tier: {student_tier})")
-        session.expires_at = _utcnow() + timedelta(minutes=ttl_minutes)
-        session.last_activity_at = _utcnow()
-        db.commit()
-    db.close()
+def _env_dir(project_name) -> str:
+    return f"/tmp/lab-envs/{project_name}"
+
+
+def _compose_down(project_name) -> None:
+    """Remove a Compose project by label, so it works without its files and when run twice."""
+    label = f"label={COMPOSE_LABEL}={project_name}"
+    for listing, remove in ((("ps", "-aq"), ("rm", "-f", "-v")),
+                            (("network", "ls", "-q"), ("network", "rm")),
+                            (("volume", "ls", "-q"), ("volume", "rm"))):
+        ids = labrt.run("docker", *listing, "--filter", label).stdout.split()
+        if ids:
+            labrt.run("docker", *remove, *ids)
+
+
+def _destroy(runtime_id) -> None:
+    """Remove everything of one environment, whatever kind it is. Caller holds its lock."""
+    if runtime_id.startswith("s-"):
+        labrt.down(runtime_id)
+    _compose_down(runtime_id)
+    shutil.rmtree(_env_dir(runtime_id), ignore_errors=True)
+    redis_client.srem(RUNTIMES_KEY, runtime_id)
+
 
 def stop_lab(data):
-    student_id = data["student_id"]
-    lab_id = data["lab_id"]
-    dest = f"/tmp/lab-envs/{student_id}-{lab_id}"
-    
-    db = SessionLocal()
-    student = db.query(models.Student).filter_by(id=student_id).first()
-    student_name = student.full_name if student else "student"
-    db.close()
-    
-    sanitized_name = re.sub(r'[^a-zA-Z0-9]', '', student_name).lower() or "student"
-    project_name = f"{sanitized_name}-{str(student_id)[:4]}"
-    
-    if os.path.exists(dest):
-        subprocess.run(["docker-compose", "-p", project_name, "down", "-v"], cwd=dest)
-        shutil.rmtree(dest)
+    """Stop an environment from stored data. Safe to run twice."""
+    runtime_id = data.get("runtime_id")
+    if not runtime_id and data.get("container_name"):
+        # session from before runtime ids: ask its container which project it belongs to
+        runtime_id = labrt.run("docker", "inspect", "-f", '{{index .Config.Labels "%s"}}' % COMPOSE_LABEL,
+                               data["container_name"], check=False).stdout.strip()
+    if not runtime_id:
+        return
+    with _locks[runtime_id]:
+        _destroy(runtime_id)
 
-def check_lab(data):
-    session_id = data["session_id"]
-    container_name = data["container_name"]
-    
-    # Exec check.sh
+
+def _stop_quietly(session_or_id) -> None:
+    """One environment that will not stop must not keep the others alive; reconcile() retries it."""
+    if isinstance(session_or_id, str):
+        data = {"runtime_id": session_or_id}
+    else:
+        data = {"runtime_id": session_or_id.runtime_id, "container_name": session_or_id.container_name}
     try:
-        container = docker_client.containers.get(container_name)
-        exit_code, output = container.exec_run("bash /check.sh")
-        passed = (exit_code == 0)
-    except:
-        passed = False
-        output = b"Error running check.sh"
-    
-    db = SessionLocal()
-    session = db.query(models.LabSession).filter_by(id=session_id).first()
-    if session:
-        score = 10 if passed else 0
-        sub = models.Submission(
-            session_id=session.id,
-            student_id=session.student_id,
-            lab_id=session.lab_id,
-            passed=passed,
-            score=score,
-            verification_output=output.decode("utf-8")
-        )
-        db.add(sub)
-        if passed:
-            session.status = "submitted"
-        db.commit()
-    db.close()
+        stop_lab(data)
+    except Exception as e:
+        print(f"[cleanup] could not stop {data}: {e}")
+
 
 def cleanup_idle_labs():
-    print("[cleanup] Running periodic idle container cleanup...")
-    db = SessionLocal()
+    """Expire sessions that are idle, over their time, or stuck, and remove their environments."""
+    idle_timeout_min = int(os.getenv("LAB_IDLE_TIMEOUT_MINUTES", 20))
+    now = _utcnow()
+    idle = models.LabSession.last_activity_at < now - timedelta(minutes=idle_timeout_min)
+    LS, EA = models.LabSession, models.ExamAttempt
+    with SessionLocal() as db:
+        # reading without typing is normal in an exam: only the hard expiry ends it
+        in_exam = db.query(EA.id).filter(
+            EA.session_id == LS.id, EA.mode == "exam", EA.status == "active",
+            EA.expires_at.is_(None) | (EA.expires_at > now - timedelta(minutes=settings_service.EXAM_GRACE_MINUTES)),
+        ).exists()
+        for s in db.query(LS).filter(LS.status.in_(("running", "submitted")),
+                                     (LS.expires_at < now) | (idle & ~in_exam)).all():
+            over_time = s.expires_at and s.expires_at.replace(tzinfo=None) < now
+            print(f"[cleanup] expiring session {s.id}: {'hard expiry' if over_time else 'idle timeout'}")
+            # conditional, because the learner may have deleted or changed the session meanwhile
+            if _update_session(s.id, only=(s.status,), status="expired", auto_stopped=True,
+                               error="The session time is over." if over_time else
+                                     f"The lab was stopped after {idle_timeout_min} minutes without activity."):
+                _stop_quietly(s)
+
+        # Sessions stuck in 'starting' (host still full, worker restarted) — expire
+        # them so the UI stops polling forever. A start that is running keeps going.
+        for s in db.query(LS).filter(LS.status == "starting", LS.started_at < now - timedelta(minutes=10)).all():
+            if s.runtime_id and _locks[s.runtime_id].locked():
+                continue
+            print(f"[cleanup] expiring stuck 'starting' session {s.id}")
+            _update_session(s.id, status="expired", stage="failed", auto_stopped=True, error=s.error or START_FAILED)
+
+
+def reconcile():
+    """Make Docker and the database agree. Only environments recorded in Redis by this platform
+    are ever removed, so labctl sessions and a second stack on the same host are never touched.
+
+    shortcut: an environment is not found again if Redis loses its data; remove it by its
+    "s-..." label by hand, or give labrt an owner label if that ever happens."""
+    owned = {r.decode() for r in redis_client.smembers(RUNTIMES_KEY)}
+    with SessionLocal() as db:
+        rows = db.query(models.LabSession).filter(models.LabSession.status.in_(LIVE)).all()
+    # Docker is asked after the database: a session is 'running' only once its container is up
+    running = set(labrt.run("docker", "ps", "--format", "{{.Names}}").stdout.split())
+    for s in rows:
+        if s.status != "starting" and s.container_name not in running:
+            print(f"[reconcile] session {s.id} has no running container")
+            if _update_session(s.id, only=(s.status,), status="expired", auto_stopped=True,
+                               error="The lab environment stopped unexpectedly. Please launch it again."):
+                _stop_quietly(s)
+    for runtime_id in owned - {s.runtime_id for s in rows}:
+        if not _locks[runtime_id].locked():
+            print(f"[reconcile] removing {runtime_id}: no live session")
+            _stop_quietly(runtime_id)
+
+
+def _maintain():
+    while True:
+        for task in (cleanup_idle_labs, reconcile):
+            try:
+                task()
+            except Exception as e:
+                print(f"[{task.__name__}] failed: {e}")
+        time.sleep(60)
+
+
+def _run_job(data):
     try:
-        idle_timeout_min = int(os.getenv("LAB_IDLE_TIMEOUT_MINUTES", 20))
-        now = _utcnow()
-        idle_threshold = now - timedelta(minutes=idle_timeout_min)
-        
-        expired_sessions = db.query(models.LabSession).filter(
-            models.LabSession.status == "running"
-        ).filter(
-            (models.LabSession.last_activity_at < idle_threshold) |
-            (models.LabSession.expires_at < now)
-        ).all()
-        
-        for sess in expired_sessions:
-            reason = "idle timeout" if (sess.last_activity_at and sess.last_activity_at < idle_threshold) else "hard expiry"
-            print(f"[cleanup] Expiring session {sess.id} for student {sess.student_id} due to {reason}")
+        {"start_lab": start_lab, "stop_lab": stop_lab}[data["type"]](data)
+    except Exception:
+        print(f"[worker] job failed: {data}")
+        traceback.print_exc()
 
-            sess.status = "expired"
-            sess.auto_stopped = True
-            db.commit()
-
-            stop_lab({
-                "student_id": str(sess.student_id),
-                "lab_id": sess.lab_id
-            })
-
-        # Sessions stuck in 'starting' mean the worker failed before the status
-        # could change — expire them so the UI stops polling forever.
-        stuck_starting = db.query(models.LabSession).filter(
-            models.LabSession.status == "starting",
-            models.LabSession.started_at < now - timedelta(minutes=10),
-        ).all()
-        for sess in stuck_starting:
-            print(f"[cleanup] Expiring stuck 'starting' session {sess.id} (worker never finished)")
-            sess.status = "expired"
-            sess.auto_stopped = True
-            db.commit()
-    except Exception as e:
-        print(f"[cleanup] Error during idle cleanup: {e}")
-        db.rollback()
-    finally:
-        db.close()
 
 def run_worker():
     print("Starting Lab Manager Worker...")
-    last_cleanup = 0.0
+    # separate pools: slow starts must never delay the stops that free their slots
+    pools = {"start_lab": ThreadPoolExecutor(MAX_STARTS), "stop_lab": ThreadPoolExecutor(2)}
+    with SessionLocal() as db:  # starts lost by a restart; a duplicate of a queued job is skipped
+        for s in db.query(models.LabSession).filter(models.LabSession.status == "starting",
+                                                    models.LabSession.runtime_id.isnot(None)).all():
+            pools["start_lab"].submit(_run_job, {"type": "start_lab", "session_id": str(s.id),
+                                                 "runtime_id": s.runtime_id, "lab_id": s.lab_id})
+    threading.Thread(target=_maintain, daemon=True).start()
     while True:
-        # Periodic cleanup of idle labs (every 5 minutes / 300 seconds)
-        now_ts = time.time()
-        if now_ts - last_cleanup >= 300:
-            try:
-                cleanup_idle_labs()
-            except Exception as e:
-                print(f"Error in idle cleanup trigger: {e}")
-            last_cleanup = now_ts
-
         try:
             job = redis_client.brpop("lab_jobs", timeout=5)
             if job:
-                _, data_str = job
-                data = json.loads(data_str)
+                data = json.loads(job[1])
                 print(f"Processing job: {data['type']}")
-                if data["type"] == "start_lab":
-                    start_lab(data)
-                elif data["type"] == "stop_lab":
-                    stop_lab(data)
-                elif data["type"] == "check_lab":
-                    check_lab(data)
+                pools[data["type"]].submit(_run_job, data)
         except redis.exceptions.TimeoutError:
             pass
         except Exception as e:
             print(f"Error in worker job processing: {e}")
             time.sleep(1)
-        
-        # US-002 — Fix session expiry bug (zombie containers)
-        db = SessionLocal()
-        try:
-            expired = db.query(models.LabSession).filter(
-                models.LabSession.status == "running",
-                models.LabSession.expires_at < _utcnow()
-            ).all()
-            for sess in expired:
-                print(f"[expiry] stopping session {sess.id} for student {sess.student_id}")
-                sess.status = "expired"
-                db.commit()
-                stop_lab({
-                    "student_id": str(sess.student_id),
-                    "lab_id": sess.lab_id,
-                })
-        except Exception as e:
-            print(f"Error in expiry logic: {e}")
-            db.rollback()
-        finally:
-            db.close()
+
 
 def _serve_internal_api():
     """Run the internal exec/PTY API on the compose network only (no published
     port). The backend proxies verification + terminal here, so it never needs
     the Docker socket itself."""
-    import threading
     import uvicorn
     from api import app as internal_app
 

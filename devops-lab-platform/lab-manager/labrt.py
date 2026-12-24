@@ -179,6 +179,13 @@ def ws_exec(session: str, script: str, check=False, timeout=300):
                "shopt -s expand_aliases; alias k=kubectl\n" + script, check=check, timeout=timeout)
 
 
+def lab_dir(lab_id: str) -> Path | None:
+    """Folder of a v3 section lab (`cka-14-kustomize-basics`), or None for any other lab id."""
+    m = re.fullmatch(r"cka-(\d\d-[a-z0-9-]+)", lab_id or "")
+    path = labs_dir() / "kubernetes/cka" / m.group(1) if m else None
+    return path if path and (path / "lab.yaml").is_file() else None
+
+
 def load_lab(path: Path) -> dict:
     lab = yaml.safe_load((path / "lab.yaml").read_text())
     lab["dir"] = path
@@ -191,9 +198,14 @@ def setup(session: str, q: dict) -> None:
     grade_exec(session, "set -euo pipefail\n" + (q["dir"] / "setup.sh").read_text(), check=True)
 
 
+def restore(session: str, q: dict) -> None:
+    """Remove what this question put in the cluster, without injecting it again."""
+    grade_exec(session, "set -euo pipefail\n" + (q["dir"] / "reset.sh").read_text(), check=True)
+
+
 def reset(session: str, q: dict) -> None:
     """reset.sh removes this question's objects, then setup.sh rebuilds its starting state."""
-    grade_exec(session, "set -euo pipefail\n" + (q["dir"] / "reset.sh").read_text(), check=True)
+    restore(session, q)
     setup(session, q)
 
 
