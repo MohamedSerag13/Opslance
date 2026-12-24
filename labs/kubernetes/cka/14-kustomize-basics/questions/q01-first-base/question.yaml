@@ -1,0 +1,11 @@
+id: q01
+title: Turn loose manifests into a base
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, resources]
+difficulty: easy
+weight: 4
+minutes: 4
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/

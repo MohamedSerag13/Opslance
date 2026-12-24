@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""labctl: validate, start and prove CKA labs. Needs Docker, kind and PyYAML. See docs/v3/AUTHORING.md."""
+import argparse
+import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "devops-lab-platform/lab-manager"))
+import labrt  # noqa: E402
+
+CKA = ROOT / "labs/kubernetes/cka"
+REPORTS = ROOT / "reports/labs"
+DOMAINS = {"Troubleshooting", "Cluster Architecture, Installation & Configuration",
+           "Services & Networking", "Workloads & Scheduling", "Storage"}
+
+
+def find(lab: str) -> Path:
+    hits = [p for p in CKA.iterdir() if p.name == lab or p.name.split("-")[0] == lab]
+    if len(hits) != 1:
+        sys.exit(f"no single lab matches {lab!r}")
+    return hits[0]
+
+
+def problems(path: Path) -> list:
+    out = []
+    try:
+        lab = labrt.load_lab(path)
+    except Exception as e:
+        return [f"cannot load: {e}"]
+    for k in ("title", "section", "profile", "time_limit_minutes", "pass_mark"):
+        if k not in lab:
+            out.append(f"lab.yaml: missing {k}")
+    if lab.get("profile") not in labrt.PROFILES:
+        out.append(f"unknown profile {lab.get('profile')}")
+    if lab.get("pass_mark") != 66:
+        out.append("pass_mark must be 66")
+    qs = lab["loaded"]
+    if len(qs) != 20:
+        out.append(f"{len(qs)} questions, need 20")
+    if len({q["id"] for q in qs}) != len(qs) or len({q["title"] for q in qs}) != len(qs):
+        out.append("question ids and titles must be unique")
+    if set(lab["questions"]) != {p.name for p in (path / "questions").iterdir() if p.is_dir()}:
+        out.append("lab.yaml order does not match the question folders")
+    if sum((q["dir"] / "wrong.sh").exists() for q in qs) < 3:
+        out.append("need wrong.sh in at least 3 questions")
+    for q in qs:
+        i = q["dir"].name
+        out += [f"{i}: missing {f}" for f in labrt.QUESTION_FILES if not (q["dir"] / f).is_file()]
+        out += [f"{i}: missing field {k}" for k in ("id", "title", "domain", "topics", "difficulty", "weight",
+                                                    "minutes", "type", "disruptive", "docs") if k not in q]
+        if not i.startswith(q["id"] + "-"):
+            out.append(f"{i}: id must be the folder prefix")
+        if q.get("domain") not in DOMAINS:
+            out.append(f"{i}: unknown domain {q.get('domain')}")
+        if q.get("difficulty") not in ("easy", "medium", "hard"):
+            out.append(f"{i}: bad difficulty")
+        hints = q["dir"] / "hints.md"
+        if hints.is_file() and len([ln for ln in hints.read_text().splitlines() if ln.startswith("## ")]) != 3:
+            out.append(f"{i}: hints.md needs exactly 3 '## ' hints")
+    return out
+
+
+def prove(session: str, q: dict) -> dict:
+    """untouched fails -> wrong answer fails -> solution passes -> reset fails again"""
+    r, t = {"id": q["id"], "title": q["title"]}, time.time()
+
+    def expect(step, want, cap=None):
+        got = labrt.verify(session, q, cap)
+        r[step] = got["passed"] is want
+        if not r[step]:
+            r["detail"] = f"{step}: " + json.dumps([c for c in got["checks"] if want is False or not c["passed"]])[:1500]
+        return r[step]
+
+    try:
+        labrt.reset(session, q)
+        ok = expect("untouched_fails", False, 2)
+        wrong = q["dir"] / "wrong.sh"
+        if ok and wrong.exists():
+            labrt.ws_exec(session, wrong.read_text(), check=True)
+            ok = expect("wrong_answer_fails", False)
+            labrt.reset(session, q)
+        if ok:
+            labrt.ws_exec(session, "set -euo pipefail\n" + (q["dir"] / "solve.sh").read_text(), check=True)
+            ok = expect("solution_passes", True)
+            labrt.reset(session, q)
+            ok = expect("reset_fails_again", False, 2) and ok
+        r["proven"] = ok
+    except Exception as e:
+        r.update(proven=False, detail=str(e)[-1500:])
+    r["seconds"] = round(time.time() - t, 1)
+    print(f"{'PROVEN' if r['proven'] else 'FAILED'} {q['id']} {r['seconds']}s {r.get('detail', '')}", flush=True)
+    return r
+
+
+def test(args) -> int:
+    path = find(args.lab)
+    lab = labrt.load_lab(path)
+    chosen = [q for q in lab["loaded"] if not args.question or q["id"] in args.question]
+    if not chosen:
+        sys.exit("no such question")
+    session, t = args.session or f"test-{path.name[:2]}", time.time()
+    if not args.session:
+        labrt.wait_for_slot(session, lab["profile"])
+        print(f"cluster ready in {time.time() - t:.0f}s", flush=True)
+    start = round(time.time() - t, 1)
+    try:
+        with ThreadPoolExecutor(args.jobs) as pool:
+            results = list(pool.map(lambda q: prove(session, q), [q for q in chosen if not q.get("disruptive")]))
+        results += [prove(session, q) for q in chosen if q.get("disruptive")]
+    finally:
+        if not args.session and not args.keep:
+            labrt.down(session)
+    good = sum(r["proven"] for r in results)
+    if not args.question:  # a partial run never overwrites a full report
+        REPORTS.mkdir(parents=True, exist_ok=True)
+        (REPORTS / f"{path.name}.json").write_text(json.dumps({
+            "lab": path.name, "k8s": labrt.versions()["K8S_VERSION"], "profile": lab["profile"],
+            "finished": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "start_seconds": start,
+            "proven": good, "total": len(results), "questions": sorted(results, key=lambda r: r["id"])}, indent=1) + "\n")
+    print(f"{good}/{len(results)} proven in {time.time() - t:.0f}s")
+    return good != len(results)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("validate"); p.add_argument("lab", nargs="?")
+    p = sub.add_parser("up"); p.add_argument("session"); p.add_argument("profile", choices=labrt.PROFILES)
+    p = sub.add_parser("down"); p.add_argument("session")
+    p = sub.add_parser("test"); p.add_argument("lab"); p.add_argument("--question", nargs="*")
+    p.add_argument("--session", help="reuse a session started with `labctl up`")
+    p.add_argument("--jobs", type=int, default=4); p.add_argument("--keep", action="store_true")
+    sub.add_parser("report")
+    a = ap.parse_args()
+    if a.cmd == "validate":
+        bad = 0
+        for path in [find(a.lab)] if a.lab else sorted(p for p in CKA.iterdir() if p.is_dir()):
+            found = problems(path)
+            bad += bool(found)
+            print(f"{'FAIL' if found else 'ok'} {path.name}", *found, sep="\n  ")
+        return bool(bad)
+    if a.cmd == "up":
+        t = time.time()
+        labrt.wait_for_slot(a.session, a.profile)
+        print(f"ready in {time.time() - t:.0f}s. Terminal: docker exec -it {labrt.name(a.session)}-ws bash")
+    elif a.cmd == "down":
+        labrt.down(a.session)
+    elif a.cmd == "test":
+        return test(a)
+    else:
+        rows = [json.loads(p.read_text()) for p in sorted(REPORTS.glob("*.json"))]
+        for r in rows:
+            print(f"{r['lab']:<40} {r['proven']}/{r['total']}  {r['finished']}")
+        print(f"total {sum(r['proven'] for r in rows)}/340")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -4,3 +4,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+# local tooling
+CLAUDE_CODE_PROMPT.md
+.claude/worktrees/

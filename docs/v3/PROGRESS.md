@@ -1,0 +1,34 @@
+# Opslance v3 progress
+
+Phase: 2 (platform and reference lab). Updated 2026-12-24.
+
+## Baseline (commit 755f507)
+- `lab.yaml`: 72 of 72 valid. Frontend builds. Worker tests 3 of 3.
+- Backend 130 passed, 4 failed; vitest 0 of 24. Both were test setups that depend on the machine (a running
+  Docker daemon; Node 26 without `localStorage`), not product bugs. Fixed: 8 of 8 in that file, vitest 24 of 24.
+- `npm run lint` fails: eslint is not installed.
+
+## Section 3 defects
+Confirmed by reading the code, not yet reproduced by a failing test: privileged workstation, sudo ALL,
+`/check.sh` readable, `submitted` never cleaned, `settings_service.py` missing from the lab-manager image,
+attempt cascade, no Submission on failure, repeat XP, retry-failed returns 400, `is_visible` overwritten,
+course weeks rewritten on boot, resize disabled, CI in the wrong folder.
+Each needs a regression test with its fix.
+
+## Done
+- ADR-001 runtime, schema v3, `labctl`, API contract. Lab 14 q01 proven on a real v1.37 cluster.
+- Profiles proven: `single` 48 s through labctl; `multi` 42 s and `bare` init plus join by hand.
+
+## Open
+- `upgrade` profile. `multi` and `bare` through labctl.
+- Ingress controller, Gateway API, metrics-server images are not baked in yet (labs 04, 05, 09, 12, 17).
+
+## Decisions
+- Kubernetes v1.37, checked on the Linux Foundation page and FAQ on 2026-12-24.
+- kindnet as the CNI: it enforced a default-deny policy in the spike.
+- Helm v4.3.3 is pinned as the current release. The exam's Helm version was not found.
+- Hands-on questions only; the optional multiple-choice type is not built.
+- `.claude/agents` is absent, so general-purpose agents get the same briefs.
+
+## Limits of this machine
+Docker has 4 GB of RAM and the disk has about 10 GB free. Two clusters at most, and watch the disk.

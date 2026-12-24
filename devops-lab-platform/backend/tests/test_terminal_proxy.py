@@ -44,6 +44,8 @@ import routers.websocket as ws_mod  # noqa: E402
 
 @pytest.fixture(scope="module", autouse=True)
 def _lm_token():
+    # a developer machine may have a live Docker daemon; these tests must not
+    lm_api.docker_client = None
     # api.py resolves LAB_API_TOKEN at import time (falls back to SECRET_KEY);
     # pin it to the same value every test in this module authenticates with.
     lm_api.LAB_API_TOKEN = LM_TOKEN

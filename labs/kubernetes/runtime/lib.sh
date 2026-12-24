@@ -1,0 +1,34 @@
+# Prepended to every setup.sh, verify.sh and reset.sh. Runs in the grader, never in the workstation.
+LAB_HOME=/home/candidate
+CHECKS='[]'
+
+# check NAME EXPECTED ACTUAL [MESSAGE] : passes when both strings are equal
+check() {
+  local ok=false; [ "$2" = "$3" ] && ok=true
+  CHECKS=$(jq -c --arg n "$1" --arg e "$2" --arg a "${3:-<none>}" --arg m "${4:-}" --argjson p $ok \
+    '. + [{name:$n, passed:$p, expected:$e, actual:$a, message:(if $p then "" else $m end)}]' <<<"$CHECKS")
+}
+# check_true NAME EXPECTED MESSAGE COMMAND... : passes when the command succeeds
+check_true() {
+  local n=$1 e=$2 m=$3; shift 3
+  if "$@" >/dev/null 2>&1; then check "$n" "$e" "$e"; else check "$n" "$e" "not met" "$m"; fi
+}
+# retry SECONDS COMMAND... : bounded wait for convergence. labctl caps the wait (RETRY_CAP) only for the
+# untouched and reset states, where nothing is converging; wrong answers always get the full wait.
+retry() {
+  local s=$1; shift
+  [ "$s" -gt "${RETRY_CAP:-$s}" ] && s=$RETRY_CAP
+  local end=$((SECONDS + s))
+  until "$@" >/dev/null 2>&1; do [ $SECONDS -ge $end ] && return 1; sleep 1; done
+}
+# jp NAMESPACE RESOURCE JSONPATH : empty when the object or field is missing
+jp() { kubectl -n "$1" get "$2" -o jsonpath="$3" 2>/dev/null || true; }
+# put PATH : write stdin into the learner's home, owned by the learner
+put() { mkdir -p "$LAB_HOME/$(dirname "$1")"; cat > "$LAB_HOME/$1"; chown -R 1500:1500 "$LAB_HOME/${1%%/*}"; }
+# drop_ns NAMESPACE... : delete namespaces without waiting for Pod grace periods
+drop_ns() {
+  local n; for n in "$@"; do kubectl -n "$n" delete pod --all --force --grace-period=0 >/dev/null 2>&1 || true; done
+  kubectl delete ns "$@" --ignore-not-found --wait --timeout=60s >/dev/null
+}
+fresh_ns() { kubectl create ns "$1" --dry-run=client -o yaml | kubectl apply -f - >/dev/null; }
+report() { jq -c '{passed: (length > 0 and all(.passed)), checks: .}' <<<"$CHECKS"; }

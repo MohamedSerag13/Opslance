@@ -1,0 +1,7 @@
+title: Kustomize Basics
+section: 14
+profile: single
+time_limit_minutes: 100
+pass_mark: 66
+questions:
+  - q01-first-base
