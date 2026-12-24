@@ -88,8 +88,8 @@ def _inject_sudoers(container_name: str) -> None:
 
     Steps performed:
       1. ``docker cp``  — copy the file in
-      2. ``chmod 0440`` — required by sudo (world-unreadable)
-      3. ``chown root:root`` — must be owned by root
+      2. ``chown root:root`` — must be owned by root
+      3. ``chmod 0440`` — required by sudo (world-unreadable)
       4. Strip any ``NOPASSWD:ALL`` line for ``intern`` from ``/etc/sudoers``,
          so the copied file is the only rule.
     """
@@ -104,21 +104,21 @@ def _inject_sudoers(container_name: str) -> None:
             ["docker", "cp", sudoers_src, f"{container_name}:{SUDOERS_CONTAINER_PATH}"],
             check=True,
         )
-        # 2. Set correct permissions (sudo refuses to read files not owned by root
-        #    or that are world-writable / group-writable)
+        # 2. Set owner, then mode, as root: most lab images default to `intern` (sudo refuses
+        #    files not owned by root, or that are world-writable / group-writable)
         subprocess.run(
-            ["docker", "exec", container_name, "chmod", "0440", SUDOERS_CONTAINER_PATH],
+            ["docker", "exec", "-u", "root", container_name, "chown", "root:root", SUDOERS_CONTAINER_PATH],
             check=True,
         )
         subprocess.run(
-            ["docker", "exec", container_name, "chown", "root:root", SUDOERS_CONTAINER_PATH],
+            ["docker", "exec", "-u", "root", container_name, "chmod", "0440", SUDOERS_CONTAINER_PATH],
             check=True,
         )
         # 3. Remove a duplicate rule from /etc/sudoers
         #    (e.g. "intern ALL=(ALL) NOPASSWD:ALL")
         subprocess.run(
             [
-                "docker", "exec", container_name,
+                "docker", "exec", "-u", "root", container_name,
                 "sed", "-i",
                 r"/intern.*NOPASSWD\s*:\s*ALL/d",
                 "/etc/sudoers",
