@@ -105,7 +105,7 @@ def test(args) -> int:
         sys.exit("no such question")
     session, t = args.session or f"test-{path.name[:2]}", time.time()
     if not args.session:
-        labrt.wait_for_slot(session, lab["profile"])
+        labrt.wait_for_slot(session, lab["profile"], lab.get("addons", ()))
         print(f"cluster ready in {time.time() - t:.0f}s", flush=True)
     start = round(time.time() - t, 1)
     try:
@@ -131,6 +131,7 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("validate"); p.add_argument("lab", nargs="?")
     p = sub.add_parser("up"); p.add_argument("session"); p.add_argument("profile", choices=labrt.PROFILES)
+    p.add_argument("--addons", nargs="*", default=(), help="gateway, metrics-server")
     p = sub.add_parser("down"); p.add_argument("session")
     p = sub.add_parser("test"); p.add_argument("lab"); p.add_argument("--question", nargs="*")
     p.add_argument("--session", help="reuse a session started with `labctl up`")
@@ -146,7 +147,7 @@ def main() -> int:
         return bool(bad)
     if a.cmd == "up":
         t = time.time()
-        labrt.wait_for_slot(a.session, a.profile)
+        labrt.wait_for_slot(a.session, a.profile, a.addons)
         print(f"ready in {time.time() - t:.0f}s. Terminal: docker exec -it {labrt.name(a.session)}-ws bash")
     elif a.cmd == "down":
         labrt.down(a.session)

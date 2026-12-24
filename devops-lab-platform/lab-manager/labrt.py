@@ -100,7 +100,7 @@ def _start_bare(session: str, image: str) -> None:
             "--tmpfs", "/tmp", "--tmpfs", "/run", "-v", "/var", "-v", "/lib/modules:/lib/modules:ro", image)
 
 
-def up(session: str, profile: str, stage=lambda text: None) -> None:
+def up(session: str, profile: str, stage=lambda text: None, addons=()) -> None:
     """Start a session. Safe to call again after a failure: leftovers are removed first."""
     if profile not in PROFILES:
         raise ValueError(f"unknown profile {profile!r}")
@@ -134,6 +134,8 @@ def up(session: str, profile: str, stage=lambda text: None) -> None:
                        "kubectl wait --for=condition=Ready node --all --timeout=90s && "
                        "kubectl -n kube-system rollout status deploy/coredns --timeout=90s && "
                        "retry 30 kubectl -n default get serviceaccount default", check=True)
+            for addon in addons:
+                _addon(session, addon)
     except Exception:
         down(session)
         raise
@@ -141,6 +143,19 @@ def up(session: str, profile: str, stage=lambda text: None) -> None:
 
 def _ip(container: str) -> str:
     return run("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", container).stdout.strip()
+
+
+def _addon(session: str, addon: str) -> None:
+    """Apply runtime/addons/<addon>*.yaml in name order and wait until its Pods are ready."""
+    files = sorted((labs_dir() / "kubernetes/runtime/addons").glob(f"{addon}*.yaml"))
+    if not files:
+        raise ValueError(f"unknown addon {addon!r}")
+    for f in files:
+        run("docker", "exec", "-i", f"{name(session)}-grader", "kubectl", "apply", "--server-side", "-f", "-",
+            input=f.read_text())
+        grade_exec(session, "kubectl wait --for=condition=Established crd --all --timeout=30s 2>/dev/null; "
+                   "for d in $(kubectl get deploy -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {end}'); do "
+                   "kubectl -n ${d%/*} rollout status deploy/${d#*/} --timeout=90s || exit 1; done", check=True)
 
 
 def _connect(session: str, nodes: dict) -> None:
@@ -216,12 +231,12 @@ def verify(session: str, q: dict, retry_cap: int | None = None) -> dict:
         raise RuntimeError(f"verify.sh of {q['id']} gave no report: {(p.stderr or p.stdout)[-500:]}") from e
 
 
-def wait_for_slot(session: str, profile: str, minutes: int = 30) -> None:
+def wait_for_slot(session: str, profile: str, addons=(), minutes: int = 30) -> None:
     """up(), but queue while the host is full."""
     end = time.time() + minutes * 60
     while True:
         try:
-            return up(session, profile)
+            return up(session, profile, addons=addons)
         except HostFull:
             if time.time() > end:
                 raise
