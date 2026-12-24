@@ -18,7 +18,7 @@ spec:
       containers:
       - {name: main, image: "busybox:1.36", command: [sh, -c, "exec sleep infinity"]}
 Y
-  kubectl -n bakery-q19 rollout status deploy/ovens --timeout=60s >/dev/null
+  kubectl -n bakery-q19 rollout status deploy/ovens --timeout=150s >/dev/null
 fi
 ssh -n -o ConnectTimeout=5 controlplane 'sed -i "s/--authorization-mode=.*/--authorization-mode=Node,RBCA/" /etc/kubernetes/manifests/kube-apiserver.yaml; cat /etc/kubernetes/manifests/kube-apiserver.yaml' > /root/q19-broken
 gone() { ! api && ssh -n -o ConnectTimeout=5 controlplane 'crictl logs $(crictl ps -a --name kube-apiserver -q | head -n 1) 2>&1 | grep -q RBCA'; }

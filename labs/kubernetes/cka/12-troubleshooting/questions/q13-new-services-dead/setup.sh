@@ -35,6 +35,6 @@ spec:
   - port: 80
     targetPort: 8080
 Y
-kubectl -n shop-q13 rollout status deploy/basket --timeout=60s >/dev/null
+kubectl -n shop-q13 rollout status deploy/basket --timeout=150s >/dev/null
 jp shop-q13 svc/basket '{.metadata.uid}' > /root/q13-uid
 ! ssh -n -o ConnectTimeout=5 node01 curl -s -m 2 "http://$(jp shop-q13 svc/basket '{.spec.clusterIP}')"

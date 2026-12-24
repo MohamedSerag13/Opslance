@@ -1,1 +1,1 @@
-kubectl -n mail-q02 get deploy mailer -o yaml | sed 's/key: password/key: passphrase/' | kubectl apply -f -
+kubectl -n mail-q02 patch deploy mailer --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/env/0/valueFrom/secretKeyRef/key","value":"passphrase"}]'

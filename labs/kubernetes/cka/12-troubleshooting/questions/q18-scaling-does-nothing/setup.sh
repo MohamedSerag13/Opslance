@@ -16,7 +16,7 @@ spec:
       containers:
       - {name: main, image: "busybox:1.36", command: [sh, -c, "exec sleep infinity"]}
 Y
-kubectl -n quotes-q18 rollout status deploy/quotes --timeout=60s >/dev/null
+kubectl -n quotes-q18 rollout status deploy/quotes --timeout=150s >/dev/null
 leader() { kubectl -n kube-system get lease kube-controller-manager -o jsonpath='{.spec.holderIdentity}'; }
 old=$(leader)
 ssh -n -o ConnectTimeout=5 controlplane 'grep -q "replicaset-controller" /etc/kubernetes/manifests/kube-controller-manager.yaml ||

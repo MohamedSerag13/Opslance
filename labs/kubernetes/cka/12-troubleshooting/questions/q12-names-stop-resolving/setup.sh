@@ -1,5 +1,5 @@
 [ -f /root/golden/done ] || { echo "no known-good copy of the cluster: run reset.sh first" >&2; exit 1; }
-fresh_ns names-q12
+fresh_ns names-q12; retry 60 kubectl -n names-q12 get sa default
 kubectl apply -f - >/dev/null <<'Y'
 apiVersion: v1
 kind: Pod
@@ -28,7 +28,7 @@ spec:
   - port: 80
     targetPort: 8080
 Y
-kubectl -n names-q12 wait --for=condition=Ready pod --all --timeout=60s >/dev/null
+kubectl -n names-q12 wait --for=condition=Ready pod --all --timeout=150s >/dev/null
 jq '.items[0] | del(.metadata.uid, .metadata.resourceVersion, .metadata.managedFields) | .data.Corefile |= (sub("kubernetes cluster\\.local"; "kubernetes cluster.locale")
   | sub("    kubernetes "; "    hosts {\n       10.20.30.40 printer.corp.example\n       fallthrough\n    }\n    kubernetes "))' /root/golden/objects.json |
   kubectl replace -f - >/dev/null

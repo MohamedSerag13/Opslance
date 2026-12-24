@@ -18,7 +18,7 @@ spec:
         ports:
         - containerPort: 80
 Y
-kubectl -n kiosk-q01 rollout status deploy/menu --timeout=90s >/dev/null
+kubectl -n kiosk-q01 rollout status deploy/menu --timeout=150s >/dev/null
 kubectl -n kiosk-q01 set image deploy/menu web=nginx:1.28-alpin >/dev/null
 kubectl -n kiosk-q01 get deploy menu -o jsonpath='{.metadata.uid}' > /root/q01-uid
 

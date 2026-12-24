@@ -44,6 +44,6 @@ spec:
   - port: 80
     targetPort: 80
 Y
-kubectl -n tickets-q09 rollout status deploy/counter --timeout=60s >/dev/null
+kubectl -n tickets-q09 rollout status deploy/counter --timeout=150s >/dev/null
 kubectl -n tickets-q09 get deploy -o json | jq -S '[.items[].spec]' > /root/q09-deploys
 jp tickets-q09 svc/counter '{.spec.clusterIP}' > /root/q09-ip

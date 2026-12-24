@@ -1,4 +1,5 @@
 fresh_ns billing-q04
+retry 60 kubectl -n billing-q04 get sa default
 kubectl -n billing-q04 delete pod invoice-run --ignore-not-found --force --grace-period=0 >/dev/null 2>&1
 mkdir -p $LAB_HOME/q04; chown 1500:1500 $LAB_HOME/q04
 kubectl apply -f - >/dev/null <<'Y'
@@ -32,6 +33,6 @@ spec:
   - name: work
     emptyDir: {}
 Y
-retry 60 sh -c '[ "$(kubectl -n billing-q04 get pod invoice-run -o jsonpath="{.status.containerStatuses[?(@.name==\"convert\")].restartCount} {.status.containerStatuses[?(@.name==\"convert\")].ready}")" = "1 true" ]'
+retry 150 sh -c '[ "$(kubectl -n billing-q04 get pod invoice-run -o jsonpath="{.status.containerStatuses[?(@.name==\"convert\")].restartCount} {.status.containerStatuses[?(@.name==\"convert\")].ready}")" = "1 true" ]'
 kubectl -n billing-q04 logs invoice-run -c convert --previous | tail -n 1 > /root/q04-answer
 grep -q 'no currency' /root/q04-answer

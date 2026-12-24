@@ -16,7 +16,7 @@ spec:
       containers:
       - {name: main, image: "busybox:1.36", command: [sh, -c, "exec sleep infinity"]}
 Y
-kubectl -n depot-q14 rollout status deploy/scanner --timeout=60s >/dev/null || true
+kubectl -n depot-q14 rollout status deploy/scanner --timeout=150s >/dev/null || true
 ssh -n -o ConnectTimeout=5 node01 'systemctl disable -q --now kubelet'
 lost() { [ "$(kubectl get node node01 -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')" = Unknown ]; }
 retry 120 lost
