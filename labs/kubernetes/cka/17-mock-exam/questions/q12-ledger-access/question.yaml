@@ -1,0 +1,11 @@
+id: q12
+title: Let only the tellers reach the ledger
+domain: Services & Networking
+topics: [NetworkPolicy, namespaceSelector, podSelector]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/services-networking/network-policies/

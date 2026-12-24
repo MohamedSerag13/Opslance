@@ -1,0 +1,11 @@
+id: q02
+title: Open a festival stand from the bakery base
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, overlays, configMapGenerator]
+difficulty: easy
+weight: 3
+minutes: 4
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/

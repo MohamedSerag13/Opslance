@@ -1,0 +1,11 @@
+id: q19
+title: Return to the evening edition
+domain: Workloads & Scheduling
+topics: [Deployment, rollout history, rollback, update strategy]
+difficulty: easy
+weight: 4
+minutes: 4
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-back-a-deployment

@@ -1,0 +1,11 @@
+id: q05
+title: Give a bot access to two namespaces
+domain: Cluster Architecture, Installation & Configuration
+topics: [RBAC, ServiceAccount, ClusterRole, RoleBinding]
+difficulty: easy
+weight: 4
+minutes: 5
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/reference/access-authn-authz/rbac/

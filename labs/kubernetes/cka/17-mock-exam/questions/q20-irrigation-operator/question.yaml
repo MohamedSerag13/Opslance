@@ -1,0 +1,12 @@
+id: q20
+title: Put an irrigation operator to work
+domain: Cluster Architecture, Installation & Configuration
+topics: [CustomResourceDefinition, operators, RBAC, validation]
+difficulty: hard
+weight: 7
+minutes: 8
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/
+  - https://kubernetes.io/docs/concepts/extend-kubernetes/operator/

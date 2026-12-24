@@ -1,0 +1,11 @@
+id: q10
+title: Find out who uses the kiln cluster
+domain: Troubleshooting
+topics: [metrics-server, kubectl top, monitoring]
+difficulty: easy
+weight: 3
+minutes: 3
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/

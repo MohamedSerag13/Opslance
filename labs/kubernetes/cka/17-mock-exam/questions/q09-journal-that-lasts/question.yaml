@@ -1,0 +1,12 @@
+id: q09
+title: Give a journal storage that lasts
+domain: Storage
+topics: [StorageClass, PersistentVolumeClaim, reclaim policy, volumes]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/storage/storage-classes/
+  - https://kubernetes.io/docs/concepts/storage/persistent-volumes/

@@ -1,0 +1,11 @@
+id: q03
+title: Publish two services on one TLS host
+domain: Services & Networking
+topics: [Ingress, TLS, Secret, Service]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/services-networking/ingress/#tls

@@ -1,0 +1,11 @@
+id: q01
+title: Bring back a node that dropped out
+domain: Troubleshooting
+topics: [nodes, kubelet, containerd, kubeconfig, cordon]
+difficulty: medium
+weight: 6
+minutes: 7
+type: hands-on
+disruptive: true
+docs:
+  - https://kubernetes.io/docs/tasks/debug/debug-cluster/

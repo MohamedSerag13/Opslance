@@ -1,0 +1,11 @@
+id: q14
+title: Hand a running application over to Helm
+domain: Cluster Architecture, Installation & Configuration
+topics: [Helm, releases, values]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://helm.sh/docs/helm/helm_install/

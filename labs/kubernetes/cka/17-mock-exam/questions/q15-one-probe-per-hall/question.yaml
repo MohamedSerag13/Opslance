@@ -1,0 +1,12 @@
+id: q15
+title: Place one probe in every hall, with a log shipper
+domain: Workloads & Scheduling
+topics: [affinity, tolerations, native sidecar, volumes]
+difficulty: hard
+weight: 6
+minutes: 7
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+  - https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/

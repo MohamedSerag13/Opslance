@@ -1,0 +1,13 @@
+id: q08
+title: Route testers and a slow release through a Gateway
+domain: Services & Networking
+topics: [Gateway API, HTTPRoute, ReferenceGrant, traffic splitting]
+difficulty: hard
+weight: 6
+minutes: 8
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/services-networking/gateway/
+  - https://gateway-api.sigs.k8s.io/guides/user-guides/traffic-splitting/
+  - https://gateway-api.sigs.k8s.io/reference/api-types/referencegrant/

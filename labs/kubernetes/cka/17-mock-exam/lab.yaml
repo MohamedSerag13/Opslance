@@ -1,0 +1,27 @@
+title: Mock Exam
+section: 17
+profile: multi
+addons: [gateway, metrics-server]
+time_limit_minutes: 120
+pass_mark: 66
+questions:
+  - q01-node-dropped-out
+  - q02-festival-overlay
+  - q03-bistro-over-tls
+  - q04-studio-short-of-pods
+  - q05-triage-bot-access
+  - q06-checkout-autoscaling
+  - q07-batch-scheduler
+  - q08-arcade-gateway
+  - q09-journal-that-lasts
+  - q10-kiln-usage
+  - q11-atlas-backup
+  - q12-ledger-access
+  - q13-tides-wrong-answers
+  - q14-adopt-the-wiki
+  - q15-one-probe-per-hall
+  - q16-servers-outside
+  - q17-booking-cut-off
+  - q18-deeds-after-deletion
+  - q19-back-to-evening
+  - q20-irrigation-operator

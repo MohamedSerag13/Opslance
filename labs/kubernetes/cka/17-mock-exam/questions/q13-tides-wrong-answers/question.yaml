@@ -1,0 +1,11 @@
+id: q13
+title: Stop a Service from giving wrong answers
+domain: Troubleshooting
+topics: [Service, selectors, targetPort, EndpointSlice]
+difficulty: easy
+weight: 4
+minutes: 4
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/

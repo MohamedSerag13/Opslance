@@ -1,0 +1,12 @@
+id: q04
+title: Find the missing render Pods
+domain: Troubleshooting
+topics: [ResourceQuota, LimitRange, ReplicaSet, events]
+difficulty: medium
+weight: 5
+minutes: 5
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/policy/resource-quotas/
+  - https://kubernetes.io/docs/concepts/policy/limit-range/

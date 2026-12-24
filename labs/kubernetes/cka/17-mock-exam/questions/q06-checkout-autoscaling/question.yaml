@@ -1,0 +1,11 @@
+id: q06
+title: Autoscale the checkout, but slowly downwards
+domain: Workloads & Scheduling
+topics: [HorizontalPodAutoscaler, metrics, resources]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/#configurable-scaling-behavior

@@ -1,0 +1,12 @@
+id: q16
+title: Give servers outside the cluster a Service name
+domain: Services & Networking
+topics: [Service, EndpointSlice, DNS]
+difficulty: medium
+weight: 4
+minutes: 5
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/services-networking/service/#services-without-selectors
+  - https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/

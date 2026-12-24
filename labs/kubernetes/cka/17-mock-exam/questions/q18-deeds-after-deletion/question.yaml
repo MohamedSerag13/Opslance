@@ -1,0 +1,11 @@
+id: q18
+title: Recover files after a claim was deleted
+domain: Storage
+topics: [PersistentVolume, reclaim policy, claimRef, PersistentVolumeClaim]
+difficulty: medium
+weight: 5
+minutes: 5
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/storage/persistent-volumes/#reclaiming

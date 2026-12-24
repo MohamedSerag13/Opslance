@@ -1,0 +1,11 @@
+id: q17
+title: Reconnect the booking service without opening the network
+domain: Troubleshooting
+topics: [NetworkPolicy, DNS, Service, egress]
+difficulty: hard
+weight: 6
+minutes: 7
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/services-networking/network-policies/
