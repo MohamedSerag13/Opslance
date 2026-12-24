@@ -139,11 +139,19 @@ def up(session: str, profile: str, stage=lambda text: None) -> None:
         raise
 
 
+def _ip(container: str) -> str:
+    return run("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", container).stdout.strip()
+
+
 def _connect(session: str, nodes: dict) -> None:
     """Give the workstation and the grader separate ssh keys to every node."""
     n = name(session)
     config = "".join(f"Host {a}\n  HostName {c}\n" for a, c in nodes.items()) + (
         "Host *\n  User root\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n  LogLevel ERROR\n")
+    # node names also resolve outside ssh, for example curl http://node01:30080
+    hosts = "".join(f"{_ip(c)} {a}\n" for a, c in nodes.items())
+    for role in ("ws", "grader"):
+        run("docker", "exec", "-i", "-u", "root", f"{n}-{role}", "sh", "-c", "cat >> /etc/hosts", input=hosts)
     keys = ""
     for role, user, home in (("ws", "candidate", "/home/candidate"), ("grader", "root", "/root")):
         keys += run("docker", "exec", "-i", "-u", user, f"{n}-{role}", "sh", "-c",

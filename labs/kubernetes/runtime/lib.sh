@@ -25,6 +25,10 @@ retry() {
 jp() { kubectl -n "$1" get "$2" -o jsonpath="$3" 2>/dev/null || true; }
 # put PATH : write stdin into the learner's home, owned by the learner
 put() { mkdir -p "$LAB_HOME/$(dirname "$1")"; cat > "$LAB_HOME/$1"; chown -R 1500:1500 "$LAB_HOME/${1%%/*}"; }
+# snapshot DIR : in setup.sh, keep the grader's own copy of a folder under the learner's home
+snapshot() { mkdir -p "/root/$1"; cp -a "$LAB_HOME/$1/." "/root/$1/"; }
+# unchanged DIR : in verify.sh, true when that folder still matches (dotfiles such as editor swap ignored)
+unchanged() { diff -r -x '.*' "/root/$1" "$LAB_HOME/$1"; }
 # drop_ns NAMESPACE... : delete namespaces without waiting for Pod grace periods
 drop_ns() {
   local n; for n in "$@"; do kubectl -n "$n" delete pod --all --force --grace-period=0 >/dev/null 2>&1 || true; done

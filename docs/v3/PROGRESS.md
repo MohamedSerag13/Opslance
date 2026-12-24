@@ -21,6 +21,8 @@ Each needs a regression test with its fix.
 
 - Lab workspace UI merged: tsc, eslint and build clean, vitest 51 of 51, Playwright workspace 5 of 5, all against
   a mocked API. Not yet run against the real backend or a cluster.
+- Lab 14 Kustomize: 20 of 20 proven by the author and again by the orchestrator on a clean cluster (243 s).
+  Accepted as the reference. Not yet played in the browser.
 - CI moved to the git root. Never run on GitHub, because nothing has been pushed.
 
 ## Open
