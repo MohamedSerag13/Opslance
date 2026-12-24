@@ -8,7 +8,8 @@ check "Last run of the check" "succeeded: 1" "succeeded: $(jp $ns job/catalog-ch
 # the chart itself must be repaired, not only this one upgrade
 check "Port that the check calls by default" "80" "$(helm template catalog $LAB_HOME/q20/catalog 2>/dev/null | yq -r 'select(.kind == "Job") | .spec.template.spec.containers[0].env[] | select(.name == "PORT") | .value' 2>/dev/null)" "Compare the port in the check with the port of the Service."
 if [ "$(jp $ns deploy/catalog '{.spec.template.spec.containers[0].env[0].value}')" = "Catalogue 1.1" ]; then
-  retry 40 kubectl -n $ns rollout status deploy/catalog --timeout=1s
+  retry 60 kubectl -n $ns rollout status deploy/catalog --timeout=1s
+  retry 30 sh -c "[ \$(kubectl -n $ns get pod -l app=catalog -o name | wc -l) = 2 ]" # until then an old Pod can answer
   retry 10 sh -c "kubectl get --raw /api/v1/namespaces/$ns/services/catalog:80/proxy/ | grep -q 1.1"
 fi
 check "Pods: ready, updated, all" "2 2 2" "$(jp $ns deploy/catalog '{.status.readyReplicas} {.status.updatedReplicas} {.status.replicas}')" "Look at the events of the Pods in $ns."

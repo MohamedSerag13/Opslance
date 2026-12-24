@@ -6,7 +6,8 @@ check "Settings that were customised before" "2, Night at the museum, dark, 12:3
 check "Closing time" "23:00" "$(jq -r .hours.closing <<<"$vals")" "Look at hours.closing in the values of the release."
 want="Night at the museum | dark | 12:30-23:00 | 14 EUR"
 if kubectl -n $ns get deploy kiosk -o yaml 2>/dev/null | grep -q "14 EUR"; then
-  retry 40 kubectl -n $ns rollout status deploy/kiosk --timeout=1s
+  retry 60 kubectl -n $ns rollout status deploy/kiosk --timeout=1s
+  retry 30 sh -c "[ \$(kubectl -n $ns get pod -l app=kiosk -o name | wc -l) = 2 ]" # until then an old Pod can answer
   retry 10 sh -c "kubectl get --raw /api/v1/namespaces/$ns/services/kiosk:80/proxy/ | grep -q EUR"
 fi
 check "Ready Pods" "2" "$(jp $ns deploy/kiosk '{.status.readyReplicas}')" "Look at the Deployment in $ns."

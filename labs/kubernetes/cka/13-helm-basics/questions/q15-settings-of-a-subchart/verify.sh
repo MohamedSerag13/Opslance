@@ -8,7 +8,8 @@ check "Release hotel in $ns" "hotel-5.0.0 deployed" "$(helm -n $ns list -f '^hot
 get() { kubectl get --raw /api/v1/namespaces/$ns/services/hotel-$1:80/proxy/ 2>/dev/null; }
 for a in lounge reception; do
   jp $ns deploy/hotel-$a '{.spec.template.spec.containers[0].env[0].value}' | grep -q summer && {
-    retry 40 kubectl -n $ns rollout status deploy/hotel-$a --timeout=1s
+    retry 60 kubectl -n $ns rollout status deploy/hotel-$a --timeout=1s
+    retry 30 sh -c "[ \$(kubectl -n $ns get pod -l app=hotel-$a -o name | wc -l) = \$(kubectl -n $ns get deploy hotel-$a -o jsonpath={.spec.replicas}) ]" # until then an old Pod can answer
     retry 10 sh -c "kubectl get --raw /api/v1/namespaces/$ns/services/hotel-$a:80/proxy/ | grep -q summer"
   }
 done

@@ -6,7 +6,8 @@ check "The chart with its defaults" "1, Closed today at 20:00" "$(probe)" "Rende
 check "Settings of the release" "3, Rings of Saturn" "$(helm -n $ns get values dome -o json 2>/dev/null | jq -r '"\(.replicaCount), \(.show.title)"')" "The release must keep the settings it was installed with."
 check "Status of the release" "deployed" "$(helm -n $ns list -f '^dome$' -o json | jq -r '.[0].status')" "Look at the release in $ns."
 if [ "$(jp $ns deploy/dome '{.spec.replicas}')" = 3 ]; then
-  retry 40 kubectl -n $ns rollout status deploy/dome --timeout=1s
+  retry 60 kubectl -n $ns rollout status deploy/dome --timeout=1s
+  retry 30 sh -c "[ \$(kubectl -n $ns get pod -l app=dome -o name | wc -l) = 3 ]" # until then an old Pod can answer
   retry 10 sh -c "kubectl get --raw /api/v1/namespaces/$ns/services/dome:80/proxy/ | grep -q Saturn"
 fi
 check "Ready Pods" "3" "$(jp $ns deploy/dome '{.status.readyReplicas}')" "Look at the Deployment in $ns."
