@@ -17,7 +17,7 @@ export const ProgressBar: React.FC<{ value: number; max?: number; className?: st
       className={`h-2 w-full overflow-hidden rounded-full bg-surface-2 ${className}`}
     >
       <div
-        className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-all duration-500"
+        className="h-full rounded-full bg-primary transition-all duration-500"
         style={{ width: `${pct}%` }}
       />
     </div>

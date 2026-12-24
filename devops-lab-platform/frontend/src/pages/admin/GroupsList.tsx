@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { api } from '../../api/client';
-import { Card, Badge, Button, Modal, Input, EmptyState, useToast } from '../../components/ui';
+import { Card, Badge, Button, Input, EmptyState, useToast } from '../../components/ui';
 import { ShineBorder, BlurFade } from '../../components/fx';
 
 interface GroupRow {
@@ -44,7 +44,7 @@ export default function GroupsList() {
         perGroup[g.id] = seed.length ? seed : new Array(dayCount).fill(0);
       }
       setActivity(perGroup);
-    } catch (err) {
+    } catch {
       setFailed(true);
     }
   };

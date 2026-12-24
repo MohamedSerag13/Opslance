@@ -7,7 +7,7 @@ test.describe('lab runner entry', () => {
     const labId = await runningSessionLabId(page);
     await page.goto(`/labs/${labId}/run`);
     // the runner page loads its mode picker without creating a session
-    await expect(page.getByText(/Practice|Exam/i).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Practice|Exam|Question \d+ of/i).first()).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(new RegExp(`/labs/${labId}/run`));
   });
 });

@@ -62,7 +62,7 @@ export default function AdminDashboard() {
           setLabPerf(perf);
           setRecent(analyticsRes.data.recent ?? []);
         }
-      } catch (err) { /* keep placeholders */ }
+      } catch { /* keep placeholders */ }
     };
     load();
     const feedTimer = setInterval(() => {
@@ -76,7 +76,7 @@ export default function AdminDashboard() {
     try {
       const res = await api.post('/admin/labs/sync');
       toast(`Labs synced — ${res.data.added} added, ${res.data.updated} updated.`, 'success');
-    } catch (err) {
+    } catch {
       toast('Sync failed — the backend rejected the request.', 'error');
     } finally {
       setSyncing(false);

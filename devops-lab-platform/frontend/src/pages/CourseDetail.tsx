@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { marked } from 'marked';
 import confetti from 'canvas-confetti';
 import { api } from '../api/client';
+import Markdown from '../components/Markdown';
 import AppNav from '../components/layout/AppNav';
 import { Badge, Button, Card, ProgressBar, ProgressRing, Skeleton } from '../components/ui';
 import { AnimatedGradientText, PulseBadge, cn } from '../components/fx';
@@ -75,10 +75,6 @@ export default function CourseDetail() {
     return () => clearTimeout(t);
   }, [celebration]);
 
-  const renderedDescription = useMemo(
-    () => (course?.description ? marked.parse(course.description, { async: false }) as string : ''),
-    [course?.description],
-  );
   const examCountdown = useMemo(() => {
     const exam = slug ? EXAM_DATES[slug] : undefined;
     if (!exam) return null;
@@ -282,11 +278,7 @@ export default function CourseDetail() {
                   <span aria-hidden className={cn('text-muted transition-transform', descOpen && 'rotate-180')}>▾</span>
                 </button>
                 {descOpen && (
-                  <div
-                    className="prose-courses px-6 pb-6"
-                    /* seed-authored content (trusted) — rendered with marked */
-                    dangerouslySetInnerHTML={{ __html: renderedDescription }}
-                  />
+                  <Markdown source={course.description} className="px-6 pb-6" />
                 )}
               </Card>
             )}

@@ -1,12 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import { useAuthStore } from '../store/authStore';
+import { apiError } from '../lib/apiError';
 import { useSearchParams } from 'react-router-dom';
 
+interface BillingStatus {
+  tier: string;
+  plan?: string;
+  portal_url?: string;
+  next_billing_date?: string;
+  cancellation_status?: string;
+}
+
 export default function Billing() {
-  const { user } = useAuthStore();
   const [searchParams] = useSearchParams();
-  const [status, setStatus] = useState<any>(null);
+  const [status, setStatus] = useState<BillingStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -44,10 +51,10 @@ export default function Billing() {
       if (res.data && res.data.url) {
         window.location.href = res.data.url;
       }
-    } catch (err: any) {
+    } catch (err) {
       setAlert({
         type: 'error',
-        message: err.response?.data?.detail || 'Failed to start Stripe checkout session.',
+        message: apiError(err, 'Failed to start Stripe checkout session.'),
       });
     } finally {
       setLoading(false);

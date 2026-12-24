@@ -1,90 +1,95 @@
 import { useEffect, useRef } from 'react';
-import { Terminal as XTerm } from '@xterm/xterm';
+import { Terminal as XTerm, type ITheme } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
-import { useAuthStore } from '../store/authStore';
-import { fetchWsTicket } from '../api/client';
+import { openTerminal, type TerminalState } from '../lib/terminalConnection';
 
-export default function Terminal({ sessionId }: { sessionId: string }) {
-  const terminalRef = useRef<HTMLDivElement>(null);
-  const xtermRef = useRef<XTerm | null>(null);
-  const wsRef = useRef<WebSocket | null>(null);
-  const { token } = useAuthStore();
+/** xterm needs real colours, so read the current values of the theme tokens. */
+function themeFromTokens(): ITheme {
+  const css = getComputedStyle(document.documentElement);
+  const token = (name: string, alpha = 1) =>
+    `rgba(${css.getPropertyValue(name).trim().split(/\s+/).join(', ')}, ${alpha})`;
+  return {
+    background: token('--c-bg'),
+    foreground: token('--c-text'),
+    cursor: token('--c-text'),
+    cursorAccent: token('--c-bg'),
+    selectionBackground: token('--c-primary', 0.35),
+  };
+}
+
+interface TerminalProps {
+  sessionId: string;
+  tab: number;
+  onState: (tab: number, state: TerminalState) => void;
+  /** receives the function behind the Reconnect button */
+  onReady: (tab: number, retry: () => void) => void;
+}
+
+/** One terminal tab. `onState` and `onReady` must be stable: a new identity reconnects. */
+export default function Terminal({ sessionId, tab, onState, onReady }: TerminalProps) {
+  const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!terminalRef.current || !token) return;
+    const host = hostRef.current;
+    if (!host) return;
 
     const xterm = new XTerm({
-      cursorBlink: true,
-      theme: {
-        background: '#1e1e1e',
+      cursorBlink: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      fontFamily: '"JetBrains Mono", Menlo, monospace',
+      fontSize: 14,
+      scrollback: 5000,
+      theme: themeFromTokens(),
+      // keeps ANSI colours readable on the light background
+      minimumContrastRatio: 4.5,
+    });
+    const fit = new FitAddon();
+    xterm.loadAddon(fit);
+    xterm.open(host);
+    // F6 leaves the terminal (handled by the page); every other key belongs to the shell
+    xterm.attachCustomKeyEventHandler((e) => e.key !== 'F6');
+
+    const refit = () => { if (host.offsetWidth > 0) fit.fit(); };
+    refit();
+
+    let opened = false;
+    const connection = openTerminal({
+      sessionId,
+      tab,
+      size: () => ({ cols: xterm.cols, rows: xterm.rows }),
+      onOutput: (data) => xterm.write(data),
+      onState: (state) => {
+        // a new shell or tmux client repaints; leftovers such as vim's alternate screen must go
+        if (state === 'open' && opened) xterm.reset();
+        if (state === 'open') opened = true;
+        onState(tab, state);
       },
     });
+    onReady(tab, connection.retry);
+    xterm.onData(connection.input);
+    xterm.onResize(connection.sendSize);
 
-    const fitAddon = new FitAddon();
-    xterm.loadAddon(fitAddon);
-
-    xterm.open(terminalRef.current);
-    fitAddon.fit();
-    xtermRef.current = xterm;
-
+    // cell size is measured with the fallback font until the web font arrives
     let disposed = false;
-    const cleanupFns: Array<() => void> = [];
-
-    // Auth: the long-lived JWT never goes into the WS URL. It is exchanged
-    // for a one-time 30s ticket over an authenticated REST call first.
-    (async () => {
-      let ticket: string;
-      try {
-        ticket = await fetchWsTicket('terminal', sessionId);
-      } catch {
-        if (!disposed) xterm.write('\r\n*** Could not authorize the terminal session ***\r\n');
-        return;
-      }
+    void document.fonts?.load('14px "JetBrains Mono"').then(() => {
       if (disposed) return;
+      xterm.options.fontFamily = '"JetBrains Mono", monospace';
+      refit();
+    });
 
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/api/ws/terminal/${sessionId}?ticket=${ticket}`;
-
-      const ws = new WebSocket(wsUrl);
-      wsRef.current = ws;
-
-      ws.onopen = () => {
-        xterm.write('\r\n*** Connected to Terminal ***\r\n');
-      };
-
-      ws.onmessage = (event) => {
-        xterm.write(event.data);
-      };
-
-      ws.onclose = () => {
-        xterm.write('\r\n*** Disconnected from Terminal ***\r\n');
-      };
-
-      xterm.onData((data) => {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(data);
-        }
-      });
-
-      const handleResize = () => {
-        fitAddon.fit();
-        if (ws.readyState === WebSocket.OPEN) {
-          // ws.send(JSON.stringify({ type: 'resize', cols: xterm.cols, rows: xterm.rows }));
-        }
-      };
-
-      window.addEventListener('resize', handleResize);
-      cleanupFns.push(() => window.removeEventListener('resize', handleResize));
-    })();
+    const resize = new ResizeObserver(refit);
+    resize.observe(host);
+    const theme = new MutationObserver(() => { xterm.options.theme = themeFromTokens(); });
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     return () => {
       disposed = true;
-      cleanupFns.forEach((fn) => fn());
-      wsRef.current?.close();
+      resize.disconnect();
+      theme.disconnect();
+      connection.dispose();
       xterm.dispose();
     };
-  }, [sessionId, token]);
+  }, [sessionId, tab, onState, onReady]);
 
-  return <div ref={terminalRef} className="w-full h-full bg-[#1e1e1e] p-2" />;
+  return <div ref={hostRef} className="h-full w-full overflow-hidden" />;
 }

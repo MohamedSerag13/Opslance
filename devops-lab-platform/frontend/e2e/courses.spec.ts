@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { login, E2E_USER } from './helpers';
+import { login } from './helpers';
 
 test.describe('courses — catalog and study plan', () => {
   test('catalog lists seeded courses with progress', async ({ page }) => {

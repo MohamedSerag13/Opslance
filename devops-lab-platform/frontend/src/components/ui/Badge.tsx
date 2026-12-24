@@ -4,7 +4,7 @@ type Variant = 'default' | 'primary' | 'success' | 'warn' | 'danger' | 'accent' 
 
 const variants: Record<Variant, string> = {
   default: 'bg-surface-2 text-muted border-border',
-  primary: 'bg-primary/15 text-primary border-primary/30',
+  primary: 'bg-primary/15 text-primary-strong border-primary/30',
   success: 'bg-success/15 text-success border-success/30',
   warn: 'bg-warn/15 text-warn border-warn/30',
   danger: 'bg-danger/15 text-danger border-danger/30',

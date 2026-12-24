@@ -32,7 +32,7 @@ export default function Environments() {
       const res = await api.get('/admin/environments');
       setEnvs(res.data);
       setFailed(false);
-    } catch (e) {
+    } catch {
       setFailed(true);
     }
   };
@@ -49,7 +49,7 @@ export default function Environments() {
       setEnvs((list) => (list ?? []).filter((e) => e.session_id !== env.session_id));
       setKillTarget(null);
       toast(`${env.student_name}'s environment was force-stopped.`, 'success');
-    } catch (e) {
+    } catch {
       toast('Force stop failed — the container may have already exited.', 'error');
       setKillTarget(null);
     }

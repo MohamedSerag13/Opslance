@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate, Link } from 'react-router-dom';
-import { motion, useMotionValue, useReducedMotion, useSpring, AnimatePresence } from 'framer-motion';
+import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 import AppNav from '../components/layout/AppNav';
 import { Card, Badge, Button, Skeleton, EmptyState, ProgressBar, ProgressRing, Modal } from '../components/ui';
 import { BlurFade, FloatingParticles, CountUp, PulseBadge, Typewriter, ShineBorder, cn } from '../components/fx';
