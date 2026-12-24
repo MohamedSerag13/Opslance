@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from database import get_db
 import models
@@ -12,11 +13,52 @@ from datetime import timedelta
 
 from auth import utcnow
 from logging_setup import get_logger
+import lab_content
+import settings_service
 import verification
 
 logger = get_logger("sessions")
 
 router = APIRouter()
+
+
+def stop_job(s: models.LabSession) -> str:
+    """Everything the worker needs to stop a session, taken from the stored row."""
+    return json.dumps({"type": "stop_lab", "session_id": str(s.id),
+                       "runtime_id": s.runtime_id, "container_name": s.container_name})
+
+
+def _delete_session(db: Session, s: models.LabSession) -> None:
+    """Delete the row but keep its attempts; an unfinished one can never be finished now."""
+    db.query(models.ExamAttempt).filter_by(session_id=s.id, status="active").update(
+        {"status": "abandoned", "finished_at": utcnow()})
+    db.delete(s)
+
+
+def _session_payload(s: models.LabSession, student) -> dict:
+    fallback = {"starting": "queued", "running": "ready", "submitted": "ready"}.get(s.status, "failed")
+    return {
+        "id": s.id,
+        "status": s.status,
+        "container_name": s.container_name,
+        "stage": s.stage or fallback,
+        "error": s.error,
+        "started_at": s.started_at.isoformat() if s.started_at else None,
+        "expires_at": s.expires_at.isoformat() if s.expires_at else None,
+        "can_extend": s.status == "running" and settings_service.is_paid(student.subscription_tier),
+    }
+
+
+def _reject_v3(s: models.LabSession) -> None:
+    if lab_content.v3_lab_dir(s.lab_id):
+        raise HTTPException(400, "This lab is graded question by question")
+
+
+def _reject_in_exam(db: Session, s: models.LabSession) -> None:
+    """The classic check, submit and hint endpoints would reveal what an active exam hides."""
+    if db.query(models.ExamAttempt).filter_by(session_id=s.id, mode="exam", status="active").first():
+        raise HTTPException(403, "Not available while an exam is running")
+
 
 @router.post("/")
 def create_session(data: SessionCreate, db: Session = Depends(get_db), student=Depends(rate_limit_student)):
@@ -32,15 +74,15 @@ def create_session(data: SessionCreate, db: Session = Depends(get_db), student=D
     if tier == "free" and lab.module_number != 1:
         raise HTTPException(status_code=403, detail="Free tier students can only access Module 01 labs. Upgrade to Pro to unlock all modules.")
 
-    existing = db.query(models.LabSession).filter_by(student_id=student.id, lab_id=lab_id).first()
-    if existing:
-        if existing.status in ["expired", "submitted"]:
-            db.delete(existing)
-            db.commit()
-        else:
+    # Two parallel launches must not both pass the checks below (held until commit).
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"launch:{student.id}"})
+
+    existing = db.query(models.LabSession).filter_by(student_id=student.id, lab_id=lab_id).all()
+    for s in existing:
+        if s.status in ("starting", "running"):
             # Re-calling with a live session is idempotent — return it without
             # touching the active-limit or spawn limiter (nothing new spawns).
-            return {"session_id": existing.id, "status": existing.status}
+            return {"session_id": s.id, "status": s.status}
 
     # Enforce active session limit
     active_sessions = db.query(models.LabSession).filter(
@@ -48,11 +90,7 @@ def create_session(data: SessionCreate, db: Session = Depends(get_db), student=D
         models.LabSession.status.in_(["running", "starting"])
     ).count()
 
-    import settings_service
-    if tier == "pro":
-        max_active = int(settings_service.get_setting(db, "max_running_sessions_pro"))
-    else:
-        max_active = int(settings_service.get_setting(db, "max_running_sessions_free"))
+    max_active = int(settings_service.tier_setting(db, "max_running_sessions", tier))
     if active_sessions >= max_active:
         raise HTTPException(status_code=400, detail=f"Active lab session limit reached ({active_sessions}/{max_active}). Please stop your other active lab first.")
 
@@ -64,20 +102,28 @@ def create_session(data: SessionCreate, db: Session = Depends(get_db), student=D
     enforce_rate_limit(f"spawn:{student.id}", 8, 600,
                        "Too many labs launched recently — try again in a few minutes.")
 
-    session_id = str(uuid.uuid4())
-    sess = models.LabSession(id=session_id, student_id=student.id, lab_id=lab_id, status="starting")
-    db.add(sess)
+    # A relaunch is always fresh: drop the old session of this lab, and free the
+    # environments of labs the student already passed.
+    jobs = [stop_job(s) for s in existing]
+    for s in existing:
+        _delete_session(db, s)
+    for s in db.query(models.LabSession).filter(
+            models.LabSession.student_id == student.id, models.LabSession.lab_id != lab_id,
+            models.LabSession.status == "submitted"):
+        jobs.append(stop_job(s))
+        s.status = "expired"
+
+    session_uuid = uuid.uuid4()
+    session_id = str(session_uuid)
+    runtime_id = f"s-{session_uuid.hex}"
+    db.add(models.LabSession(id=session_uuid, student_id=student.id, lab_id=lab_id,
+                             status="starting", stage="queued", runtime_id=runtime_id))
     db.commit()
 
-    job = {
-        "type": "start_lab",
-        "session_id": session_id,
-        "student_id": str(student.id),
-        "short_student_id": str(student.id)[:4],
-        "lab_id": lab_id,
-        "student_name": student.full_name
-    }
-    redis_client.lpush("lab_jobs", json.dumps(job))
+    jobs.append(json.dumps({"type": "start_lab", "session_id": session_id,
+                            "runtime_id": runtime_id, "lab_id": lab_id}))
+    for job in jobs:
+        redis_client.lpush("lab_jobs", job)
 
     return {"session_id": session_id, "status": "starting"}
 
@@ -86,12 +132,7 @@ def get_active_session(lab_id: str, db: Session = Depends(get_db), student=Depen
     s = db.query(models.LabSession).filter_by(student_id=student.id, lab_id=lab_id).first()
     if not s:
         raise HTTPException(404, "No active session")
-    return {
-        "id": s.id,
-        "status": s.status,
-        "container_name": s.container_name,
-        "expires_at": s.expires_at.isoformat() if s.expires_at else None
-    }
+    return _session_payload(s, student)
 
 @router.get("/{session_id}")
 def get_session(session_id: str, db: Session = Depends(get_db), student=Depends(rate_limit_student)):
@@ -103,12 +144,7 @@ def get_session(session_id: str, db: Session = Depends(get_db), student=Depends(
     s = db.query(models.LabSession).filter_by(id=valid_id, student_id=student.id).first()
     if not s:
         raise HTTPException(404, "Session not found")
-    return {
-        "id": s.id,
-        "status": s.status,
-        "container_name": s.container_name,
-        "expires_at": s.expires_at.isoformat() if s.expires_at else None
-    }
+    return _session_payload(s, student)
 
 @router.delete("/{session_id}")
 def stop_session(session_id: str, db: Session = Depends(get_db), student=Depends(rate_limit_student)):
@@ -121,15 +157,10 @@ def stop_session(session_id: str, db: Session = Depends(get_db), student=Depends
     if not s:
         raise HTTPException(404)
 
-    job = {
-        "type": "stop_lab",
-        "student_id": str(student.id),
-        "lab_id": s.lab_id
-    }
-    redis_client.lpush("lab_jobs", json.dumps(job))
-
-    db.delete(s)
+    job = stop_job(s)
+    _delete_session(db, s)
     db.commit()
+    redis_client.lpush("lab_jobs", job)
     return {"message": "Session terminated"}
 
 @router.post("/{session_id}/check")
@@ -154,6 +185,8 @@ def check_session(session_id: str, db: Session = Depends(get_db), student=Depend
         raise HTTPException(400, f"Session is not running (status: {s.status})")
     if not s.container_name:
         raise HTTPException(400, "Container not assigned yet — lab may still be starting")
+    _reject_v3(s)
+    _reject_in_exam(db, s)
 
     lab_points = s.lab.points if s.lab else 100
     passed, score, output = verification.run_verification_in_container(s.container_name, lab_points)
@@ -186,6 +219,8 @@ def submit_session(session_id: str, background_tasks: BackgroundTasks, db: Sessi
         raise HTTPException(400, f"Session is not running (status: {s.status})")
     if not s.container_name:
         raise HTTPException(400, "Container not assigned yet — lab may still be starting")
+    _reject_v3(s)
+    _reject_in_exam(db, s)
 
     lab_points = s.lab.points if s.lab else 100
     passed, score, output = verification.run_verification_in_container(s.container_name, lab_points)
@@ -229,8 +264,8 @@ def submit_session(session_id: str, background_tasks: BackgroundTasks, db: Sessi
     db.add(sub)
 
     if passed:
-        verification.record_passed_submission(db, background_tasks, student, s, score, output,
-                                              hints_used, time_taken, attempt_number)
+        verification.record_passed_submission(db, background_tasks, student, s, score,
+                                              time_taken, attempt_number, {"": score})
 
     db.commit()
 
@@ -291,7 +326,6 @@ def get_revealed_hints(session_id: str, db: Session = Depends(get_db), student=D
 
 @router.post("/{session_id}/hints/{n}")
 def reveal_hint(session_id: str, n: int, db: Session = Depends(get_db), student=Depends(rate_limit_student)):
-    import settings_service
     if not settings_service.get_setting(db, "hints_allowed"):
         raise HTTPException(403, "Hints are disabled for this platform.")
     try:
@@ -302,6 +336,7 @@ def reveal_hint(session_id: str, n: int, db: Session = Depends(get_db), student=
     s = db.query(models.LabSession).filter_by(id=valid_id, student_id=student.id).first()
     if not s:
         raise HTTPException(404, "Session not found")
+    _reject_in_exam(db, s)
     lab = db.query(models.Lab).filter_by(id=s.lab_id).first()
     if not lab or not lab.hints:
         raise HTTPException(404, "No hints available for this lab")
@@ -398,13 +433,12 @@ def resolve_help(group_id: str, student_id: str, admin=Depends(require_admin)):
     return {"message": "Resolved"}
 
 def _extend_minutes(db: Session) -> int:
-    import settings_service
     return int(settings_service.get_setting(db, "session_extend_minutes"))
 
 
 @router.post("/{session_id}/extend")
 def extend_session(session_id: str, db: Session = Depends(get_db), student=Depends(rate_limit_student)):
-    if (getattr(student, "subscription_tier", "free") or "free") != "pro":
+    if not settings_service.is_paid(student.subscription_tier):
         raise HTTPException(status_code=403, detail="Session extension is a Pro tier exclusive feature")
 
     try:
