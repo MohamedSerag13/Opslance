@@ -1,6 +1,6 @@
 # Opslance v3 progress
 
-Phase: 2 (platform and reference lab). Updated 2026-12-24.
+Phase: 2 (platform and reference lab). Updated 2026-12-25. Proven and accepted: 20 of 340 questions (lab 14).
 
 ## Baseline (commit 755f507)
 - `lab.yaml`: 72 of 72 valid. Frontend builds. Worker tests 3 of 3.
@@ -9,11 +9,8 @@ Phase: 2 (platform and reference lab). Updated 2026-12-24.
 - `npm run lint` fails: eslint is not installed.
 
 ## Section 3 defects
-Confirmed by reading the code, not yet reproduced by a failing test: privileged workstation, sudo ALL,
-`/check.sh` readable, `submitted` never cleaned, `settings_service.py` missing from the lab-manager image,
-attempt cascade, no Submission on failure, repeat XP, retry-failed returns 400, `is_visible` overwritten,
-course weeks rewritten on boot, resize disabled, CI in the wrong folder.
-Each needs a regression test with its fix.
+Fixed on `v3` with tests, merged as `adc7651`; the orchestrator reran 188 backend and 17 worker tests, 0 failures.
+Not yet seen working on the full Compose stack.
 
 ## Done
 - ADR-001 runtime, schema v3, `labctl`, API contract. Lab 14 q01 proven on a real v1.37 cluster.
@@ -25,7 +22,22 @@ Each needs a regression test with its fix.
   Accepted as the reference. Not yet played in the browser.
 - CI moved to the git root. Never run on GitHub, because nothing has been pushed.
 
+- Weekly CKA labs scored points with no cluster at all (week 1: 25 of 34, week 2: 11 of 12, week 8: 11 of 18).
+  Cause: jq 1.6 returns 0 for `jq -e` on empty input. Fixed in all 8 `check_lib.sh`; the count fell to 2 checks,
+  both since corrected but not recounted. Weekly scores from before this fix are too high.
+- An exam on a cluster that already had an attempt is refused (409), so practice answers cannot be reused.
+- `fresh_ns` waits for the default ServiceAccount, and lab 14 q14 waits for old Pods to go. Both need a rerun of lab 14.
+
+## Paused, waiting for a cluster slot
+- Lab 13 Helm: 19 of 20 in one run on a used cluster. q08, q09, q12, q15, q18, q20 changed since then. Not accepted.
+- Lab 17 Mock: 20 written, 0 proven. Its one run was stopped because the machine was overloaded.
+- Lab 12 Troubleshooting: 20 written, being proven.
+
 ## Open
+- `POST /sessions` does not check that the lab is visible to the learner's group, only the page does. Fix in the
+  security pass, before weekly labs are hidden as legacy.
+- Learners are root in Linux and weekly containers, so they can watch or fake those checks. v3 labs are not affected.
+- The weekly and Linux labs other than their checkers have not been run on this branch.
 - UI: no list of past attempts, no resolve button on mistakes, older pages not fully checked for contrast.
 - `upgrade` profile. `multi` and `bare` through labctl.
 - Add-ons `gateway` (Traefik v3.8.3, Gateway API v1.7.0) and `metrics-server` proven on `multi` with real traffic, 101 s start.
@@ -39,3 +51,5 @@ Each needs a regression test with its fix.
 
 ## Limits of this machine
 Docker has 4 GB of RAM and the disk has about 10 GB free. Two clusters at most, and watch the disk.
+Two 3-node clusters plus the app pushed the load to about 70 and timings became meaningless. While the app stack is up,
+run one 3-node cluster at a time.

@@ -51,4 +51,13 @@ terminal output. Tabs 1 to 4 map to tmux sessions, so a refresh or a reconnect r
 Containers without tmux (Linux labs) fall back to bash.
 
 ## Lab-manager internal API (compose network, `X-Lab-Token`)
-`POST /internal/question` `{runtime_id, lab_id, question_id, action: setup|reset|verify}` returns `{ok}` or the verify JSON.
+`POST /internal/question` `{runtime_id, lab_id, question_id, action: setup|reset|verify|restore}` returns `{ok}` or the verify JSON.
+
+## Behaviour the backend settled
+- Starting an exam returns 409 when the session already had an attempt. The learner starts a fresh environment.
+- `check` and `reset` return 409 for a disruptive question that is not open. `restore` removes what it injected.
+- An attempt whose session ends early gets status `abandoned`. In an active exam `hints` is `[]`.
+- Idle limit: 20 minutes. Typing, check, open, reset and solution count as activity; polling does not.
+- On a full host a start retries for 30 s, stays queued, and expires after 10 minutes.
+- XP is still paid after the solution was viewed; readiness counts only unaided answers.
+- v3 labs use module numbers 101 to 117, which the free tier cannot open.
