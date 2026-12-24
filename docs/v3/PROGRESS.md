@@ -19,7 +19,12 @@ Each needs a regression test with its fix.
 - ADR-001 runtime, schema v3, `labctl`, API contract. Lab 14 q01 proven on a real v1.37 cluster.
 - Profiles proven: `single` 48 s through labctl; `multi` 42 s and `bare` init plus join by hand.
 
+- Lab workspace UI merged: tsc, eslint and build clean, vitest 51 of 51, Playwright workspace 5 of 5, all against
+  a mocked API. Not yet run against the real backend or a cluster.
+- CI moved to the git root. Never run on GitHub, because nothing has been pushed.
+
 ## Open
+- UI: no list of past attempts, no resolve button on mistakes, older pages not fully checked for contrast.
 - `upgrade` profile. `multi` and `bare` through labctl.
 - Ingress controller, Gateway API, metrics-server images are not baked in yet (labs 04, 05, 09, 12, 17).
 

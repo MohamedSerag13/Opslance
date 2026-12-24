@@ -27,6 +27,15 @@ checks[] {name, passed, expected, actual, message}`.
 | `POST /finish` | grades everything, returns the completed attempt with `domain_breakdown` |
 | `POST /retry-failed` | new attempt that can really be checked, on a running session |
 
+Also used for v3: `POST /questions/{qid}/hint` (practice only; `hints[]` holds revealed hints only),
+`PATCH /questions/{qid}` `{flagged?, current?}`, `GET /sessions/{sid}/attempts/{aid}`.
+
+Rules
+- `open` is idempotent: opening the injected question again changes nothing, so a refresh keeps the learner's work.
+- `status` is `running` only once `stage` is `ready` and all question setups have run.
+- Reading an attempt whose exam time is up finishes it, safely under concurrent reads.
+- The server strips results, hints and score from an active exam, for v2 labs too.
+
 ## Learner data
 - `GET /attempts?lab_id=` : history, including attempts whose session is gone.
 - `GET /mistakes?due=true` : `[{id, lab_id, lab_title, question_id, title, domain, topics[], note, missed_at, due_at, step}]`
