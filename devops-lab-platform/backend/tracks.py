@@ -26,6 +26,7 @@ TRACKS = [
         "tagline": "Week-by-week drills modeled on the real CNCF exam, ending in a timed mock.",
         "icon": "kubernetes",
         "accent": "accent",
-        "module_numbers": list(range(21, 29)),
+        # 21-28 weekly labs, 101-117 section labs (scripts/sync_labs.py)
+        "module_numbers": [*range(21, 29), *range(101, 118)],
     },
 ]

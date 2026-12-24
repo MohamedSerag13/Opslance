@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import Optional, List, Literal
 from datetime import datetime
 from uuid import UUID
@@ -149,6 +149,10 @@ class AttemptCreate(BaseModel):
 class QuestionUpdate(BaseModel):
     flagged: Optional[bool] = None
     current: Optional[bool] = None
+
+class MistakeUpdate(BaseModel):
+    note: Optional[str] = Field(None, max_length=4000)
+    resolved: Optional[bool] = None
 
 class WsTicketData(BaseModel):
     scope: Literal["terminal", "events"]

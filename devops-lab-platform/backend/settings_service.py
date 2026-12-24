@@ -26,7 +26,19 @@ SETTING_DEFS: dict[str, tuple[Any, Any]] = {
     "hints_allowed": (True, lambda v: _bool(v)),
 }
 
+# A lab session outlives its exam by this much, so grading and review never race the cleanup.
+EXAM_GRACE_MINUTES = 15
+
 _CACHE: dict[str, Any] | None = None
+
+
+def is_paid(tier: Optional[str]) -> bool:
+    """Enterprise gets every pro limit."""
+    return tier in ("pro", "enterprise")
+
+
+def tier_setting(db: Session, prefix: str, tier: Optional[str]) -> Any:
+    return get_setting(db, f"{prefix}_{'pro' if is_paid(tier) else 'free'}")
 
 
 def _bool(v: Any) -> bool:

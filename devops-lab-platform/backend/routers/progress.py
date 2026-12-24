@@ -1,12 +1,134 @@
-from fastapi import APIRouter, Depends
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from auth import utcnow
 from database import get_db
 import json
+import lab_content
 import models
+from schemas import MistakeUpdate
 from tracks import TRACKS
 from dependencies import get_current_student
 
 router = APIRouter()
+
+# CKA curriculum weights (percent of the exam)
+CKA_DOMAINS = {
+    "Troubleshooting": 30,
+    "Cluster Architecture, Installation & Configuration": 25,
+    "Services & Networking": 20,
+    "Workloads & Scheduling": 15,
+    "Storage": 10,
+}
+
+
+@router.get("/attempts")
+def list_attempts(lab_id: str | None = None, db: Session = Depends(get_db), student=Depends(get_current_student)):
+    """Newest first, including attempts whose session is gone."""
+    q = db.query(models.ExamAttempt, models.Lab.title).join(models.Lab, models.Lab.id == models.ExamAttempt.lab_id)\
+        .filter(models.ExamAttempt.student_id == student.id)
+    if lab_id:
+        q = q.filter(models.ExamAttempt.lab_id == lab_id)
+    out = []
+    for a, title in q.order_by(models.ExamAttempt.started_at.desc()).all():
+        running_exam = a.mode == "exam" and a.status == "active"
+        out.append({
+            "id": a.id,
+            "session_id": a.session_id,
+            "lab_id": a.lab_id,
+            "lab_title": title,
+            "mode": a.mode,
+            "status": a.status,
+            "started_at": a.started_at,
+            "finished_at": a.finished_at,
+            "questions_total": len(json.loads(a.question_ids)),
+            "score_earned": None if running_exam else a.score_earned,
+            "score_total": a.score_total,
+            "pass_mark": a.pass_mark,
+            "passed": a.passed,
+        })
+    return out
+
+
+def _mistake_payload(m: models.Mistake, lab_title: str) -> dict:
+    content = lab_content.get_questions(m.lab_id)
+    q = next((q for q in content[1] if q["id"] == m.question_id), {}) if content else {}
+    return {
+        "id": m.id,
+        "lab_id": m.lab_id,
+        "lab_title": lab_title,
+        "question_id": m.question_id,
+        "title": q.get("title") or m.question_id,
+        "domain": q.get("domain"),
+        "topics": q.get("topics") or [],
+        "note": m.note,
+        "missed_at": m.missed_at,
+        "due_at": m.due_at,
+        "step": m.step,
+    }
+
+
+@router.get("/mistakes")
+def list_mistakes(due: bool = False, db: Session = Depends(get_db), student=Depends(get_current_student)):
+    q = db.query(models.Mistake, models.Lab.title).join(models.Lab, models.Lab.id == models.Mistake.lab_id)\
+        .filter(models.Mistake.student_id == student.id, models.Mistake.resolved.is_(False))
+    if due:
+        q = q.filter(models.Mistake.due_at <= utcnow())
+    return [_mistake_payload(m, title) for m, title in q.order_by(models.Mistake.due_at).all()]
+
+
+@router.patch("/mistakes/{mistake_id}")
+def update_mistake(mistake_id: uuid.UUID, data: MistakeUpdate, db: Session = Depends(get_db),
+                   student=Depends(get_current_student)):
+    m = db.query(models.Mistake).filter_by(id=mistake_id, student_id=student.id).first()
+    if not m:
+        raise HTTPException(404, "Mistake not found")
+    if data.note is not None:
+        m.note = data.note
+    if data.resolved is not None:
+        m.resolved = data.resolved
+    db.commit()
+    return {**_mistake_payload(m, db.get(models.Lab, m.lab_id).title), "resolved": m.resolved}
+
+
+@router.get("/progress/readiness")
+def get_readiness(db: Session = Depends(get_db), student=Depends(get_current_student)):
+    # A running exam is left out: readiness must not reveal what passed.
+    solved = {tuple(row) for row in db.query(models.ExamAttempt.lab_id, models.QuestionState.question_id)
+                 .join(models.QuestionState, models.QuestionState.attempt_id == models.ExamAttempt.id)
+                 .filter(models.ExamAttempt.student_id == student.id,
+                         (models.ExamAttempt.mode == "practice") | (models.ExamAttempt.status == "completed"),
+                         models.QuestionState.first_passed_at.isnot(None),
+                         models.QuestionState.solution_viewed.is_(False)).distinct()}
+    domains = {name: {"domain": name, "weight": w, "percent": 0, "solved": 0, "total": 0}
+               for name, w in CKA_DOMAINS.items()}
+    sections = []
+    for lab_id in lab_content.list_v3_labs():
+        content = lab_content.get_questions(lab_id)
+        if not content:
+            continue
+        meta, questions = content
+        done = 0
+        for q in questions:
+            ok = (lab_id, q["id"]) in solved
+            done += ok
+            if q["domain"] in domains:
+                domains[q["domain"]]["total"] += 1
+                domains[q["domain"]]["solved"] += ok
+        sections.append({"lab_id": lab_id, "title": meta["title"], "solved": done, "total": len(questions)})
+    percent = 0.0
+    for d in domains.values():
+        share = d["solved"] / d["total"] if d["total"] else 0
+        d["percent"] = round(share * 100)
+        percent += share * d["weight"]
+    return {
+        "percent": round(percent),
+        "domains": list(domains.values()),
+        "sections": sections,
+        "formula": "Readiness = sum of (questions solved without viewing the solution / questions in the domain) "
+                   "x CKA domain weight",
+    }
 
 
 def _best_passed_scores(db: Session, student_id) -> dict:
