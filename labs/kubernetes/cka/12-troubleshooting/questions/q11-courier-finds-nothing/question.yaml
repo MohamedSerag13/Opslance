@@ -1,0 +1,12 @@
+id: q11
+title: Help the couriers find their rates
+domain: Troubleshooting
+topics: [cluster networking]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/services-networking/network-policies/
+  - https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/

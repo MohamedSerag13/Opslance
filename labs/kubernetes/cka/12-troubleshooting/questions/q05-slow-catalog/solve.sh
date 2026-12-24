@@ -1,0 +1,1 @@
+kubectl -n search-q05 patch deploy catalog -p '{"spec":{"template":{"spec":{"containers":[{"name":"web","startupProbe":{"httpGet":{"path":"/healthz","port":8080},"periodSeconds":3,"failureThreshold":20}}]}}}}'

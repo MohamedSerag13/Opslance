@@ -1,0 +1,12 @@
+id: q18
+title: Make scaling work again
+domain: Troubleshooting
+topics: [control plane, workloads]
+difficulty: hard
+weight: 6
+minutes: 8
+type: hands-on
+disruptive: true
+docs:
+  - https://kubernetes.io/docs/concepts/architecture/controller/
+  - https://kubernetes.io/docs/tasks/debug/debug-cluster/

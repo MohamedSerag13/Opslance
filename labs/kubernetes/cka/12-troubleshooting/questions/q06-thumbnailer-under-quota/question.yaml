@@ -1,0 +1,12 @@
+id: q06
+title: Keep the thumbnailer alive within its quota
+domain: Troubleshooting
+topics: [workloads, resources, quota]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/
+  - https://kubernetes.io/docs/concepts/policy/resource-quotas/

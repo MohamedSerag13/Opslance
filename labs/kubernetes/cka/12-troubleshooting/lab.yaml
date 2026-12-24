@@ -1,0 +1,26 @@
+title: Troubleshooting
+section: 12
+profile: multi
+time_limit_minutes: 120
+pass_mark: 66
+questions:
+  - q01-release-that-hangs
+  - q02-mailer-never-starts
+  - q03-brochure-site-restarts
+  - q04-explain-a-restart
+  - q05-slow-catalog
+  - q06-thumbnailer-under-quota
+  - q07-archive-without-files
+  - q08-third-gateway
+  - q09-ticket-counter-silent
+  - q10-front-desk-locked-out
+  - q11-courier-finds-nothing
+  - q12-names-stop-resolving
+  - q13-new-services-dead
+  - q14-node-after-maintenance
+  - q15-node-lost-after-hardening
+  - q16-node-cannot-run-containers
+  - q17-pods-wait-forever
+  - q18-scaling-does-nothing
+  - q19-api-refuses-connections
+  - q20-control-plane-dark

@@ -1,0 +1,12 @@
+id: q12
+title: Restore names across the cluster
+domain: Troubleshooting
+topics: [cluster networking]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: true
+docs:
+  - https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/
+  - https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/

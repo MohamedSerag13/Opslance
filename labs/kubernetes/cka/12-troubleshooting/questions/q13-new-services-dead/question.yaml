@@ -1,0 +1,12 @@
+id: q13
+title: Make new Services answer again
+domain: Troubleshooting
+topics: [cluster networking, services]
+difficulty: hard
+weight: 6
+minutes: 8
+type: hands-on
+disruptive: true
+docs:
+  - https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+  - https://kubernetes.io/docs/tasks/debug/debug-cluster/

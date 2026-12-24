@@ -1,0 +1,11 @@
+id: q09
+title: Reconnect the ticket counter
+domain: Troubleshooting
+topics: [services, endpoints]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/

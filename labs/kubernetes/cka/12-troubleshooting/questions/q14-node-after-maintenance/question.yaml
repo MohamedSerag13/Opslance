@@ -1,0 +1,11 @@
+id: q14
+title: Return node01 to service
+domain: Troubleshooting
+topics: [nodes]
+difficulty: easy
+weight: 4
+minutes: 3
+type: hands-on
+disruptive: true
+docs:
+  - https://kubernetes.io/docs/tasks/debug/debug-cluster/

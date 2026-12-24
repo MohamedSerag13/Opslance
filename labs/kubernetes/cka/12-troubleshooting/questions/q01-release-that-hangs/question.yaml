@@ -1,0 +1,12 @@
+id: q01
+title: Finish a release that hangs
+domain: Troubleshooting
+topics: [workloads, rollout]
+difficulty: easy
+weight: 4
+minutes: 3
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/containers/images/
+  - https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#failed-deployment

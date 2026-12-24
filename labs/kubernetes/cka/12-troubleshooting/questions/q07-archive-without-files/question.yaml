@@ -1,0 +1,12 @@
+id: q07
+title: Bring the museum archive back online
+domain: Troubleshooting
+topics: [storage, volumes]
+difficulty: hard
+weight: 6
+minutes: 8
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+  - https://kubernetes.io/docs/concepts/storage/volumes/

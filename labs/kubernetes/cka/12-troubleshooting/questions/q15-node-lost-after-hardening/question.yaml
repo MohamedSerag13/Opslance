@@ -1,0 +1,12 @@
+id: q15
+title: Recover node02 after a hardening script
+domain: Troubleshooting
+topics: [nodes]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: true
+docs:
+  - https://kubernetes.io/docs/tasks/debug/debug-cluster/
+  - https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/

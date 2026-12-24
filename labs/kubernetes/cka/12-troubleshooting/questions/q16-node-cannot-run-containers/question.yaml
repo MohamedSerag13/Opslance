@@ -1,0 +1,11 @@
+id: q16
+title: Recover node01 after a tuning change
+domain: Troubleshooting
+topics: [nodes]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: true
+docs:
+  - https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/

@@ -1,0 +1,12 @@
+id: q17
+title: Get waiting Pods onto nodes
+domain: Troubleshooting
+topics: [control plane, scheduling]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: true
+docs:
+  - https://kubernetes.io/docs/tasks/debug/debug-cluster/
+  - https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/

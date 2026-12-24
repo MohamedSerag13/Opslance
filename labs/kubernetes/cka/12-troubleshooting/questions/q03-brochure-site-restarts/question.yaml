@@ -1,0 +1,12 @@
+id: q03
+title: Stop the brochure site from restarting
+domain: Troubleshooting
+topics: [workloads, logs]
+difficulty: easy
+weight: 4
+minutes: 3
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+  - https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/

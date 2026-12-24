@@ -1,0 +1,12 @@
+id: q02
+title: Get the mailer to start
+domain: Troubleshooting
+topics: [workloads, configuration]
+difficulty: easy
+weight: 4
+minutes: 3
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/configuration/secret/
+  - https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/

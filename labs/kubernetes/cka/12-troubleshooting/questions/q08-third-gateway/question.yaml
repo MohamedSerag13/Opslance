@@ -1,0 +1,12 @@
+id: q08
+title: Run the third gateway
+domain: Troubleshooting
+topics: [scheduling, rollout]
+difficulty: hard
+weight: 5
+minutes: 8
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+  - https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment

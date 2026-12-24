@@ -1,0 +1,12 @@
+id: q05
+title: Let a slow catalog start
+domain: Troubleshooting
+topics: [workloads, health checks]
+difficulty: medium
+weight: 5
+minutes: 6
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/
+  - https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
