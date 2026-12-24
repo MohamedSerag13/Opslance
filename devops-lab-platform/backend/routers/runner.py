@@ -418,6 +418,10 @@ def create_attempt(session_id: str, background_tasks: BackgroundTasks, data: Att
         if existing.status == "active":
             return _attempt_payload(db, s, existing, lab_meta, questions)
 
+    # solved questions stay solved in the cluster, so an exam needs an untouched one
+    if mode == "exam" and _is_v3(lab_meta) and db.query(models.ExamAttempt).filter_by(session_id=s.id).first():
+        raise HTTPException(409, "An exam needs a fresh environment. End this lab, start it again, then choose Exam mode.")
+
     time_limit = lab_meta.get("time_limit_minutes") if mode == "exam" else None
     attempt = _new_attempt(db, s, student, mode, int(lab_meta.get("pass_mark") or 70), questions,
                            int(time_limit) * 60 if time_limit else None)

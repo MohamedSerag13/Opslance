@@ -212,6 +212,13 @@ def test_exam_that_is_over_finishes_once_under_concurrent_polls(learner, db, mon
     assert sum(xp for xp, in db.query(models.XpAward.xp).filter_by(student_id=learner.student.id)) == 10
 
 
+def test_exam_needs_an_untouched_environment(learner):
+    learner.start("practice")
+    learner.client.post(f"/api/sessions/{learner.sid}/attempts/{learner.aid}/finish", headers=learner.h)
+    r = learner.client.post(f"/api/sessions/{learner.sid}/attempts", json={"mode": "exam"}, headers=learner.h)
+    assert r.status_code == 409
+
+
 def test_flag_and_position_are_saved(learner):
     learner.start()
     r = learner.client.patch(f"/api/sessions/{learner.sid}/attempts/{learner.aid}/questions/q02",
