@@ -1,0 +1,11 @@
+id: q14
+title: Make a config change restart the Pods
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, configMapGenerator, rollout]
+difficulty: medium
+weight: 5
+minutes: 5
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/#configmapgenerator

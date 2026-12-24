@@ -1,0 +1,11 @@
+id: q18
+title: Override single keys of a generated ConfigMap
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, configMapGenerator, behavior, overlays]
+difficulty: hard
+weight: 6
+minutes: 7
+type: hands-on
+disruptive: false
+docs:
+  - https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/configmapgenerator/

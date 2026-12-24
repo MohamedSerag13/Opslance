@@ -1,0 +1,11 @@
+id: q06
+title: Hand over rendered manifests for review
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, render]
+difficulty: easy
+weight: 4
+minutes: 3
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/reference/kubectl/generated/kubectl_kustomize/

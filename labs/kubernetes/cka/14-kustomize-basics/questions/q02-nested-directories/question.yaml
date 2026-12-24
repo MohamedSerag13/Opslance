@@ -1,0 +1,11 @@
+id: q02
+title: Assemble one stack from two directories
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, resources, namespace, annotations]
+difficulty: easy
+weight: 4
+minutes: 4
+type: hands-on
+disruptive: false
+docs:
+  - https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/#composing-and-customizing-resources

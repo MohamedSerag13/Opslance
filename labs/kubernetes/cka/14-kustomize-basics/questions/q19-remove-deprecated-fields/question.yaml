@@ -1,0 +1,13 @@
+id: q19
+title: Replace deprecated fields without changing the output
+domain: Cluster Architecture, Installation & Configuration
+topics: [kustomize, deprecations, replacements, labels, patches]
+difficulty: hard
+weight: 6
+minutes: 8
+type: hands-on
+disruptive: false
+docs:
+  - https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/replacements/
+  - https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/labels/
+  - https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/
