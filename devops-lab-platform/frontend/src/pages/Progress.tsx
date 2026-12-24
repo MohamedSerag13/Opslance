@@ -202,7 +202,7 @@ export default function Progress() {
             />
           </div>
 
-          <Card className="mt-4 overflow-hidden p-0">
+          <Card className="mt-4 overflow-x-auto p-0">
             {history.length === 0 ? (
               <EmptyState
                 icon={<History />}

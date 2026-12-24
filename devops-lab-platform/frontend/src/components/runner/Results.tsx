@@ -40,7 +40,7 @@ export default function Results({ lab, attempt, actions }: { lab: LabBrief; atte
             <ProgressBar value={score} label="Score" />
             <span aria-hidden="true" className="absolute -inset-y-1 w-0.5 bg-content" style={{ left: `${attempt.pass_mark}%` }} />
           </div>
-          <div className="mt-5 flex flex-wrap gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-3">
             {passedCount < attempt.questions.length && (
               <Button loading={retrying} onClick={() => actions.retry()}>Retry missed questions</Button>
             )}

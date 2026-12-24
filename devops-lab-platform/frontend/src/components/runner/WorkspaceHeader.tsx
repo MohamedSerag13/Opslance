@@ -48,7 +48,7 @@ export default function WorkspaceHeader({ lab, session, attempt, extending, onEx
           Kubernetes docs <ExternalLink size={14} aria-hidden="true" />
         </a>
       )}
-      <ThemeToggle />
+      <ThemeToggle className="!h-8 !w-8 !border-0 !bg-transparent" />
       <button className={LINK} onClick={onExit}>End lab</button>
       {attempt && <Button size="sm" className="!text-sm" onClick={onFinish}>{exam ? 'Finish exam' : 'Finish'}</Button>}
 

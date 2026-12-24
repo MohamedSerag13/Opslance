@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Flag, Lightbulb, List, Loader2, RotateCcw, ScrollText } from 'lucide-react';
 import { Badge, Button, Modal } from '../ui';
 import Markdown from '../Markdown';
@@ -23,6 +23,12 @@ export default function QuestionPanel({ attempt, actions }: { attempt: Attempt; 
   // the cluster is being changed for a question: stay on it until that is done
   const locked = busy === 'open' || busy === 'reset';
   const failing = q.checks.filter((c) => !c.passed).length;
+
+  // the result sits below the task, often out of view when Check is pressed
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (q.checked_at) resultRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [q.checked_at]);
 
   const pick = (i: number) => {
     setListOpen(false);
@@ -82,9 +88,8 @@ export default function QuestionPanel({ attempt, actions }: { attempt: Attempt; 
 
           {/* a v2 prompt that is only its first line is already the title */}
           {q.prompt !== q.title && <Prose q={q} text={q.prompt} />}
-          {!exam && <DocLinks docs={q.docs} />}
 
-          <div role="status" className="space-y-2">
+          <div ref={resultRef} role="status" className="space-y-2">
             {exam && q.status === 'answered' && (
               <p className="text-sm">Submitted. You can change your work and submit again; it is graded when you finish.</p>
             )}
@@ -98,6 +103,8 @@ export default function QuestionPanel({ attempt, actions }: { attempt: Attempt; 
               </>
             )}
           </div>
+
+          {!exam && <DocLinks docs={q.docs} />}
 
           {q.hints.map((h) => (
             <div key={h.number} className="border-l-2 border-primary pl-3">
@@ -134,16 +141,18 @@ export default function QuestionPanel({ attempt, actions }: { attempt: Attempt; 
         </div>
       )}
 
-      <div className="flex shrink-0 gap-2 border-t border-border p-3">
-        <Button className="flex-1 !rounded-lg" loading={busy === 'check'} disabled={busy !== null} onClick={() => { setListOpen(false); void actions.check(q); }}>
-          {busy === 'check' ? 'Checking the cluster' : exam ? 'Submit answer' : 'Check'}
-        </Button>
-        {q.v3 && (
-          <Button variant="secondary" className="!rounded-lg" loading={busy === 'reset'} disabled={busy !== null} onClick={() => setConfirm('reset')}>
-            <RotateCcw size={16} aria-hidden="true" /> Reset question
+      {!listOpen && (
+        <div className="flex shrink-0 gap-2 border-t border-border p-3">
+          <Button className="flex-1 !rounded-lg" loading={busy === 'check'} disabled={busy !== null} onClick={() => actions.check(q)}>
+            {busy === 'check' ? 'Checking the cluster' : exam ? 'Submit answer' : 'Check'}
           </Button>
-        )}
-      </div>
+          {q.v3 && (
+            <Button variant="secondary" className="!rounded-lg" loading={busy === 'reset'} disabled={busy !== null} onClick={() => setConfirm('reset')}>
+              <RotateCcw size={16} aria-hidden="true" /> Reset question
+            </Button>
+          )}
+        </div>
+      )}
 
       <ConfirmModal
         open={confirm === 'reset'}

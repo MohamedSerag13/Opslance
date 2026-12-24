@@ -92,7 +92,7 @@ export default function StartScreen({ lab, control }: {
               {session && !ended ? 'Try again' : 'Start lab'}
             </Button>
           )}
-          <Link to="/dashboard" className="rounded px-2 py-2 text-sm text-primary hover:underline">Back to dashboard</Link>
+          <Link to="/dashboard" className="rounded py-2 text-sm text-primary hover:underline">Back to dashboard</Link>
         </div>
       </div>
     </main>

@@ -288,7 +288,8 @@
 .prose-courses pre { background: rgb(var(--c-surface-2)); }
 .prose-task { font-size: 0.9375rem; overflow-wrap: anywhere; }
 .prose-task p, .prose-task li, .prose-task td { color: rgb(var(--c-text)); }
-.md-code { display: inline; padding: 0.1rem 0.3rem; border: 1px solid rgb(var(--c-border)); border-radius: 0.3rem; background: rgb(var(--c-surface-2)); text-align: left; cursor: copy; }
+.prose-task h2, .prose-task h3 { font-size: 0.9375rem; }
+.md-code { display: inline; padding: 0 0.25rem; line-height: 1.45; border: 1px solid rgb(var(--c-border)); border-radius: 0.25rem; background: rgb(var(--c-surface-2)); text-align: left; cursor: copy; }
 .md-code:hover { border-color: rgb(var(--c-primary-strong)); }
 .md-code svg { display: inline; margin-left: 0.3rem; vertical-align: -0.1em; color: rgb(var(--c-muted)); }
 .md-pre { position: relative; }
