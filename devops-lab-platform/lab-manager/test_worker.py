@@ -7,6 +7,7 @@ these cover the pure logic that runs around it. Run from the repo root:
 import json
 import re
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -175,3 +176,19 @@ def test_question_endpoint_runs_labrt_and_hides_script_errors(question, monkeypa
 ])
 def test_terminal_frames(text, expected):
     assert api._parse_client_frame(text) == expected
+
+
+def test_quiet_terminal_has_no_read_timeout(monkeypatch):
+    import socket
+    from types import SimpleNamespace
+    ours, theirs = socket.socketpair()
+    ours.settimeout(0.2)  # docker-py hands over its socket with a timeout (60 s)
+    docker_api = SimpleNamespace(exec_create=lambda *a, **k: {"Id": "e"}, exec_start=lambda *a, **k: ours)
+    monkeypatch.setattr(api, "docker_client", SimpleNamespace(api=docker_api))
+    monkeypatch.setattr(api, "_authorized", lambda token: True)
+    monkeypatch.setattr(api, "_hang_up", lambda *a: None)
+    with TestClient(api.app).websocket_connect("/internal/pty?container=c") as ws:
+        time.sleep(0.6)
+        theirs.sendall(b"still here")
+        assert ws.receive_text() == "still here"
+    theirs.close()

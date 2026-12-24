@@ -188,6 +188,7 @@ async def internal_pty(websocket: WebSocket, container: str = "", token: str = "
     loop = asyncio.get_running_loop()
 
     raw = getattr(sock, "_sock", sock)
+    raw.settimeout(None)  # docker-py gives it 60 s, which cut terminals after a quiet minute
 
     async def sock_to_ws():
         decode = codecs.getincrementaldecoder("utf-8")("replace").decode  # a character may span two reads
