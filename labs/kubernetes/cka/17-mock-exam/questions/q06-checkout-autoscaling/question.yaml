@@ -8,4 +8,4 @@ minutes: 6
 type: hands-on
 disruptive: false
 docs:
-  - https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/#configurable-scaling-behavior
+  - https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#configurable-scaling-behavior

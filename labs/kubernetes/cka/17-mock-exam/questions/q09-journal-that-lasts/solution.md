@@ -23,9 +23,8 @@ spec:
     requests:
       storage: 200Mi
 EOF
-kubectl -n diary-q09 set volume deploy/journal --add --overwrite --name=notes --type=pvc --claim-name=journal-data 2>/dev/null \
-  || kubectl -n diary-q09 patch deploy journal --type=json \
-     -p '[{"op":"replace","path":"/spec/template/spec/volumes/0","value":{"name":"notes","persistentVolumeClaim":{"claimName":"journal-data"}}}]'
+kubectl -n diary-q09 patch deploy journal --type=json \
+  -p '[{"op":"replace","path":"/spec/template/spec/volumes/0","value":{"name":"notes","persistentVolumeClaim":{"claimName":"journal-data"}}}]'
 kubectl -n diary-q09 get pvc,pods
 ```
 
