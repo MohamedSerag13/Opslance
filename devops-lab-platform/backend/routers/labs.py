@@ -2,10 +2,27 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from database import get_db
 import models
+import settings_service
 from dependencies import get_current_student, rate_limit_student
 
 router = APIRouter()
 NO_GROUP = "Your account is not in a group yet, so no labs are open to you. Ask your administrator to add you."
+
+
+def visible_lab_ids(db: Session, student) -> set:
+    rows = db.query(models.GroupLab.lab_id).filter_by(group_id=student.group_id, is_visible=True)
+    return {lab_id for lab_id, in rows}
+
+
+def lab_lock(student, lab: models.Lab, visible: set) -> str | None:
+    """Why this learner cannot start a lab: "group", "plan" or None.
+    The group comes first, because paying would not open a hidden lab."""
+    if lab.id not in visible:
+        return "group"
+    if lab.module_number != 1 and not settings_service.is_paid(student.subscription_tier):
+        return "plan"
+    return None
+
 
 @router.get("")
 def get_student_labs(db: Session = Depends(get_db), student=Depends(rate_limit_student)):

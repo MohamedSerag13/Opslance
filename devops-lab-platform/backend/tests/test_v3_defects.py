@@ -65,7 +65,7 @@ def test_failed_attempt_records_a_submission(db, v2):
 
 def test_repeat_pass_awards_xp_once(v2):
     v2.run(range(4))
-    first, key = v2.xp(), "leaderboard:all_time:global"
+    first, key = v2.xp(), f"leaderboard:all_time:{v2.student.group_id}"
     v2.launch()
     v2.run(range(4))
     assert v2.xp() == first

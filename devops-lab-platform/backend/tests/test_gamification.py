@@ -75,7 +75,7 @@ def test_leaderboard_after_pass(client, full_pass_flow):
 
 
 def test_challenge_mode_toggle_freezes_leaderboard(client, db, make_student, admin_headers):
-    st = make_student()
+    st = make_student(group_id=None)
     FAKE_REDIS.zincrby("leaderboard:session:global", 120, str(st.id))
     FAKE_REDIS.zincrby("leaderboard:all_time:global", 120, str(st.id))
 

@@ -110,9 +110,21 @@ def admin_headers():
 
 
 @pytest.fixture()
-def make_student(db):
+def group(db):
+    """The group of every test learner; make_lab opens each lab to it."""
+    g = db.query(models.Group).filter_by(name="Class").first()
+    if g is None:
+        g = models.Group(name="Class")
+        db.add(g)
+        db.commit()
+    return g
+
+
+@pytest.fixture()
+def make_student(db, group):
     def _make(email=None, full_name="Stu Dent", password="Passw0rd!", **kw):
         email = email or f"student-{uuid.uuid4().hex[:8]}@opslance.local"
+        kw.setdefault("group_id", group.id)
         st = models.Student(
             full_name=full_name,
             email=email,
@@ -138,27 +150,28 @@ def student_headers(student):
 
 
 @pytest.fixture()
-def make_lab(db):
+def make_lab(db, group):
     """Get-or-create: the suite shares one DB, so a fixed lab id (e.g. a real
     lab.yaml lab) must resolve to the same row across tests."""
     def _make(lab_id=None, module_number=1, points=100, active=True, **kw):
         lab_id = lab_id or f"test-lab-{uuid.uuid4().hex[:8]}"
         lab = db.query(models.Lab).filter_by(id=lab_id).first()
-        if lab:
-            return lab
-        lab = models.Lab(
-            id=lab_id,
-            module_number=module_number,
-            module_title=kw.pop("module_title", "Module Testing"),
-            title=kw.pop("title", lab_id.replace("-", " ").title()),
-            difficulty=kw.pop("difficulty", "easy"),
-            estimated_minutes=kw.pop("estimated_minutes", 10),
-            points=points,
-            category=kw.pop("category", "linux"),
-            is_globally_active=active,
-            **kw,
-        )
-        db.add(lab)
+        if not lab:
+            lab = models.Lab(
+                id=lab_id,
+                module_number=module_number,
+                module_title=kw.pop("module_title", "Module Testing"),
+                title=kw.pop("title", lab_id.replace("-", " ").title()),
+                difficulty=kw.pop("difficulty", "easy"),
+                estimated_minutes=kw.pop("estimated_minutes", 10),
+                points=points,
+                category=kw.pop("category", "linux"),
+                is_globally_active=active,
+                **kw,
+            )
+            db.add(lab)
+            db.commit()
+        db.merge(models.GroupLab(group_id=group.id, lab_id=lab_id, is_visible=True, unlock_order=1))
         db.commit()
         db.refresh(lab)
         return lab

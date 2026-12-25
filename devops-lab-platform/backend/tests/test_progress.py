@@ -11,7 +11,7 @@ import models
 @pytest.fixture()
 def seeded_student(client, db, make_student, make_lab):
     """Student with: 2 passed labs (best 90/40), 1 failed attempt, 1 running session."""
-    st = make_student()
+    st = make_student(group_id=None)
     l1 = make_lab(module_number=1, points=100, title="Alpha Lab")
     l2 = make_lab(module_number=2, points=50, title="Beta Lab")
     l3 = make_lab(module_number=2, points=60, title="Gamma Lab")

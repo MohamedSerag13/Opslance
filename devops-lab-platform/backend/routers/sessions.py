@@ -13,6 +13,7 @@ from datetime import timedelta
 
 from auth import utcnow
 from logging_setup import get_logger
+from routers.labs import NO_GROUP, lab_lock, visible_lab_ids
 import lab_content
 import settings_service
 import verification
@@ -70,8 +71,12 @@ def create_session(data: SessionCreate, db: Session = Depends(get_db), student=D
 
     tier = getattr(student, "subscription_tier", "free") or "free"
 
+    locked = lab_lock(student, lab, visible_lab_ids(db, student))
+    if locked == "group":
+        raise HTTPException(403, "This lab is not open to your group. Ask your administrator if you need it."
+                            if student.group_id else NO_GROUP)
     # Free tier restriction: access to Module 01 only
-    if tier == "free" and lab.module_number != 1:
+    if locked == "plan":
         raise HTTPException(status_code=403, detail="Free tier students can only access Module 01 labs. Upgrade to Pro to unlock all modules.")
 
     # Two parallel launches must not both pass the checks below (held until commit).

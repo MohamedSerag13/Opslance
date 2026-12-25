@@ -6,7 +6,7 @@ import pytest
 import models
 import routers.sessions as sessions_mod
 import verification as verification_mod
-from tests.conftest import force_running, fake_checker, login_headers
+from tests.conftest import FAKE_REDIS, force_running, fake_checker, login_headers
 
 
 def test_create_session_requires_lab_id(client, student_headers):
@@ -34,6 +34,20 @@ def test_create_session_free_tier_module1_allowed(client, db, make_student, make
     r = client.post("/api/sessions/", json={"lab_id": lab.id}, headers=login_headers(st.email, "Passw0rd!"))
     assert r.status_code == 200
     assert r.json()["status"] == "starting"
+
+
+def test_create_session_refuses_a_lab_hidden_from_the_group(client, db, make_student, make_lab, group):
+    st, lab = make_student(subscription_tier="pro"), make_lab()
+    other = models.Group(name=f"other-{lab.id}")
+    db.add(other)
+    db.flush()
+    db.add(models.GroupLab(group_id=other.id, lab_id=lab.id, is_visible=True, unlock_order=1))  # open to them only
+    db.query(models.GroupLab).filter_by(group_id=group.id, lab_id=lab.id).update({"is_visible": False})
+    db.commit()
+    r = client.post("/api/sessions/", json={"lab_id": lab.id}, headers=login_headers(st.email, "Passw0rd!"))
+    assert r.status_code == 403 and "group" in r.json()["detail"]
+    assert db.query(models.LabSession).filter_by(student_id=st.id).count() == 0
+    assert FAKE_REDIS.llen("lab_jobs") == 0
 
 
 def test_active_session_limit_one_for_free(client, db, make_student, make_lab):
@@ -137,10 +151,9 @@ def test_submit_passing_records_gamification(client, db, full_pass_flow):
 
 
 def test_submit_updates_redis_leaderboard(client, db, full_pass_flow):
-    from tests.conftest import FAKE_REDIS
     st, lab, sid, _ = full_pass_flow()
-    all_time = FAKE_REDIS.zscore("leaderboard:all_time:global", str(st.id))
-    session = FAKE_REDIS.zscore("leaderboard:session:global", str(st.id))
+    all_time = FAKE_REDIS.zscore(f"leaderboard:all_time:{st.group_id}", str(st.id))
+    session = FAKE_REDIS.zscore(f"leaderboard:session:{st.group_id}", str(st.id))
     assert all_time is not None and float(all_time) >= 100
     assert session is not None
 
@@ -167,7 +180,6 @@ def test_failed_submit_does_not_award(client, db, make_student, make_lab, monkey
 
 
 def test_hint_reveal_and_score_deduction(client, db, make_student, make_lab, monkeypatch):
-    from tests.conftest import FAKE_REDIS
     st = make_student()
     lab = make_lab(hints=json.dumps([
         {"number": 1, "title": "Look around", "content": "Run ls -la"},
@@ -232,7 +244,6 @@ def test_session_extension_pro_tier_only(client, db, make_student, make_lab):
 
 
 def test_help_request_enqueued(client, db, make_student, make_lab):
-    from tests.conftest import FAKE_REDIS
     st = make_student()
     lab = make_lab()
     h = login_headers(st.email, "Passw0rd!")
@@ -240,7 +251,7 @@ def test_help_request_enqueued(client, db, make_student, make_lab):
     force_running(db, sid)
     r = client.post(f"/api/sessions/{sid}/help", headers=h)
     assert r.status_code == 200
-    queue = FAKE_REDIS.hgetall("help_queue:global")
+    queue = FAKE_REDIS.hgetall(f"help_queue:{st.group_id}")
     assert len(queue) == 1
 
 
