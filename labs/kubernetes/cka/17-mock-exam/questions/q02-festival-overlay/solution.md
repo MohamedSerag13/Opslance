@@ -24,8 +24,7 @@ kubectl -n bakery-q02 rollout status deploy/fest-shop
 
 ## YAML alternative
 
-The image and the number of Pods can also come from a patch on the Deployment `shop`. The ConfigMap can be a
-normal manifest in `resources` with the page under `data`, but then a new page does not restart the Pods.
+The image and the number of Pods can also come from a patch on the Deployment `shop`.
 
 ## Why it works
 
@@ -34,5 +33,6 @@ The generator creates `fest-shop-page-<hash>`. Kustomize knows that the volume o
 
 ## Common mistakes
 
-- Using `fest-shop` in `replicas`. The field needs the name before the prefix is added.
+- Naming the generator `fest-shop-page`. Kustomize adds the prefix a second time, and the Deployment still asks for
+  `shop-page`, which does not exist.
 - Applying the base as well, which creates a second shop without a page.
