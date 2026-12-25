@@ -61,3 +61,50 @@ Containers without tmux (Linux labs) fall back to bash.
 - On a full host a start retries for 30 s, stays queued, and expires after 10 minutes.
 - XP is still paid after the solution was viewed; readiness counts only unaided answers.
 - v3 labs use module numbers 101 to 117, which the free tier cannot open.
+
+# Phase 4 contract: course player, study plan, playground
+
+## Sessions
+- `POST /sessions/` returns 403 when the lab is not visible to the learner's group (not checked for playgrounds).
+
+## Course player (course slug `cka`)
+Content is read from disk: `labs/kubernetes/lessons/sections.yaml` (17 sections, in order), lessons in
+`labs/kubernetes/lessons/<folder>/<NN>-<slug>.md` (format: LESSONS.md, `slug` in the API is the file name without `.md`),
+labs in `labs/kubernetes/cka/<folder>`. A section may have no lessons or no lab yet. A file that cannot be parsed is
+logged and left out; it never breaks the course.
+
+`GET /learn/cka` : `{title, lessons_done, lessons_total, questions_solved, questions_total, next, sections[]}`
+- section `{number, folder, title, lessons[] {slug, title, minutes, done}, lab}`
+- lab `null` or `{lab_id, title, questions, minutes, solved, passed, locked}`. `solved` is the number that readiness counts.
+  `passed`: a finished attempt reached the pass mark. `locked`: `null`, `"plan"` (needs a paid plan) or `"group"`.
+- `next` `{kind: "lesson"|"lab", folder, slug, lab_id, title}`: the first lesson that is not done or lab that is not passed,
+  in course order, skipping locked labs. `null` when nothing is left.
+
+`GET /learn/cka/{folder}/{slug}` : `{folder, slug, title, minutes, topics[], docs[], kodekloud, body_md, check[] {question, answer},
+practice[] {id, title}, done}`. `kodekloud` may be null. Unknown lesson: 404.
+`PUT /learn/cka/{folder}/{slug}` `{done: bool}` : `{done}`. Lessons are open to every signed-in learner, on every plan.
+
+`GET /courses` lists the course `cka` first, with `player: true` (false for the others) and `enrollment_pct` = lessons done and
+labs passed as a share of all. `GET /courses/cka` returns the usual shape with `weeks: []` and `player: true`.
+
+## Study plan (course slug `cka-plan-dec-2026`)
+A dated course: every day has exactly two ticks, `course` ("Course") and `lab` ("Dumps"). Its day objects add to the existing ones:
+`date` (ISO, after this learner's shift), `planned_date`, `items[] {tick, label, text, minutes}`,
+`lessons[] {folder, slug, title, minutes, done}`, `labs[]` (same object as the player's lab).
+The course itself adds `dated: true` and `last_date`. Other courses do not change; old progress is never copied into this course.
+
+- `POST /courses/{slug}/shift` `{days}` (-60 to 60, not 0) moves every day that still has an open tick, for this learner only, and
+  returns the course. 400 when a day would land before its planned date, or when the course has no dates.
+- `POST /courses/{slug}/catch-up` `{before: "YYYY-MM-DD"}` ticks everything on days dated before that day, and returns the course.
+- `GET /plan/today?date=YYYY-MM-DD` (the learner's local date): `{slug, title, state, day, open_before, days_left, last_date}` or `null`
+  when no dated course is active.
+  - `day`: a day object plus `week` and `ticks {course, lab}`. It is the day dated today; when that one is finished or does not
+    exist, the earliest day with an open tick; `null` when every tick is done.
+  - `state`: `today`, `behind` (day is before today), `ahead` (after today) or `finished`.
+  - `open_before`: number of days before today with an open tick. `days_left`: days from today to `last_date`, never below 0.
+
+## Playground
+`GET /playgrounds` : `[{lab_id, profile, title, description, nodes, minutes, locked}]`, lab ids `playground-<profile>`.
+Only profiles that `labrt.PROFILES` knows are listed. A playground is a normal session (`POST /sessions/`, the same stages, extend,
+terminal, `DELETE`) on a cluster without questions. Creating an attempt on it returns 400. Its lab rows have
+`is_globally_active = false`, so progress, tracks, leaderboard and completion figures ignore them.

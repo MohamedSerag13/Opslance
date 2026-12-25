@@ -72,7 +72,7 @@ try {
   while (Date.now() - r0 < 10000 && !/keep-this-line/.test(await screen())) await page.waitForTimeout(200);
   must(/keep-this-line/.test(await screen()), `terminal screen is back ${((Date.now() - r0) / 1000).toFixed(1)}s after a page refresh`);
   await page.getByRole('button', { name: 'Check', exact: true }).click();
-  await page.getByText(/1 of 20/).first().waitFor({ timeout: 60000 }); must(true, 'solved question passes'); await shot('pass');
+  await page.getByText(/\b1 of 20 passed/).first().waitFor({ timeout: 60000 }); must(true, 'solved question passes'); await shot('pass');
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await page.getByRole('button', { name: 'Finish and grade' }).click(); const f = Date.now();
   await page.getByText(/pass mark/i).first().waitFor({ timeout: 240000 }); must(true, `finish graded 20 questions in ${((Date.now() - f) / 1000).toFixed(0)}s`); await shot('review');

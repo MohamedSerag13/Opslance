@@ -1,0 +1,18 @@
+# The 17 sections of the CKA course, in order. `folder` is used under lessons/ and under cka/.
+- {number: 1, folder: 01-introduction, title: Introduction}
+- {number: 2, folder: 02-core-concepts, title: Core Concepts}
+- {number: 3, folder: 03-scheduling, title: Scheduling}
+- {number: 4, folder: 04-logging-and-monitoring, title: Logging & Monitoring}
+- {number: 5, folder: 05-application-lifecycle-management, title: Application Lifecycle Management}
+- {number: 6, folder: 06-cluster-maintenance, title: Cluster Maintenance}
+- {number: 7, folder: 07-security, title: Security}
+- {number: 8, folder: 08-storage, title: Storage}
+- {number: 9, folder: 09-networking, title: Networking}
+- {number: 10, folder: 10-design-and-install-a-cluster, title: Design and Install a Cluster}
+- {number: 11, folder: 11-install-the-kubeadm-way, title: Install the kubeadm Way}
+- {number: 12, folder: 12-troubleshooting, title: Troubleshooting}
+- {number: 13, folder: 13-helm-basics, title: Helm Basics}
+- {number: 14, folder: 14-kustomize-basics, title: Kustomize Basics}
+- {number: 15, folder: 15-other-topics, title: Other Topics}
+- {number: 16, folder: 16-lightning-labs, title: Lightning Labs}
+- {number: 17, folder: 17-mock-exam, title: Mock Exam}

@@ -45,6 +45,18 @@ export KIND_BIN=/path/to/kind        # or have kind on PATH
 ```
 At most two lab clusters run at once; `labctl` queues for a slot. Always bring your cluster down.
 
+Agents: the orchestrator hands out cluster time, one lab after the other. Write the whole lab first, without a cluster:
+`./labctl validate NN`, `bash -n` on every script, and shellcheck, for example
+`docker run --rm -i koalaman/shellcheck:v0.11.0 -s bash -e SC2086,SC2154 - < verify.sh`. Then report, and start a cluster only
+when you are told that the slot is yours.
+- Work in small rounds on one cluster (`labctl up devNN`, then `test --question ... --session devNN`), fix, repeat.
+- Finish with a full run on a clean cluster without `--session`. That run writes the report; commit it with the lab.
+- The output of a proven question lists the checks that its wrong answer failed on. Read them: the wrong answer must fail on
+  its own mistake, not on something that was simply slow.
+- `reset.sh` of a disruptive question must bring back a healthy cluster whatever the learner did. `labctl` calls it once
+  more at the end of the question.
+- Slow machine: wait for a state, never for a fixed time, and give readiness waits 90 s or more.
+
 Add-ons: `addons: [gateway, metrics-server]` in lab.yaml, or `labctl up NAME multi --addons gateway`.
 `gateway` gives IngressClass and GatewayClass `traefik`, reachable on every node at port 30080 (HTTP) and 30443
 (HTTPS). Gateway listeners use port 80 or 443. The Gateway shows no ADDRESS, so check `Programmed` and traffic.

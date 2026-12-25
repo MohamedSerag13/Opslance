@@ -32,7 +32,7 @@ unchanged() { diff -r -x '.*' "/root/$1" "$LAB_HOME/$1"; }
 # drop_ns NAMESPACE... : delete namespaces without waiting for Pod grace periods
 drop_ns() {
   local n; for n in "$@"; do kubectl -n "$n" delete pod --all --force --grace-period=0 >/dev/null 2>&1 || true; done
-  kubectl delete ns "$@" --ignore-not-found --wait --timeout=60s >/dev/null
+  kubectl delete ns "$@" --ignore-not-found --wait --timeout=150s >/dev/null
 }
 # fresh_ns NAMESPACE : plain Pods are refused until the default ServiceAccount exists
 fresh_ns() {
