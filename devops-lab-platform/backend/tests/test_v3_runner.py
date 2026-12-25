@@ -258,7 +258,8 @@ def test_classic_grading_is_refused_for_v3(learner):
 
 
 def test_v3_actions_do_not_exist_for_v2(client, db, make_student, make_lab):
-    st, lab = make_student(), make_lab(lab_id="module-13-lab-04-fingerprint-audit")
+    # paid: once the real catalog is synced (test_v3_defects.py) this lab is in module 13
+    st, lab = make_student(subscription_tier="pro"), make_lab(lab_id="module-13-lab-04-fingerprint-audit")
     h = login_headers(st.email, "Passw0rd!")
     sid = client.post("/api/sessions/", json={"lab_id": lab.id}, headers=h).json()["session_id"]
     force_running(db, sid)
