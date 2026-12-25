@@ -17,7 +17,10 @@ import yaml
 LABEL = "opslance.session"
 MAX_CLUSTERS = int(os.getenv("LAB_MAX_CLUSTERS", "2"))
 KIND = os.getenv("KIND_BIN", "kind")
-PROFILES = {"single": 0, "multi": 2, "bare": 2}  # workers beside the control plane
+PROFILES = {"single": 0, "multi": 2, "bare": 2, "upgrade": 1}  # workers beside the control plane
+# images of runtime/build.sh each profile needs; the last one is its node image
+IMAGES = {p: ["workstation", "node"] for p in PROFILES} | {
+    "bare": ["workstation", "node", "node-bare"], "upgrade": ["workstation", "node-upgrade"]}
 QUESTION_FILES = ("question.yaml", "prompt.md", "hints.md", "solution.md",
                   "setup.sh", "verify.sh", "solve.sh", "reset.sh")
 
@@ -91,13 +94,40 @@ def _kind_config(session: str, profile: str) -> str:
     return yaml.safe_dump({"kind": "Cluster", "apiVersion": "kind.x-k8s.io/v1alpha4", "nodes": nodes})
 
 
+def _build_images(profile: str, tag: str, stage) -> None:
+    """The first start on a host builds the images of that profile. Takes minutes and needs internet access."""
+    def missing():
+        return [i for i in IMAGES[profile] if run("docker", "image", "inspect", f"opslance/{i}:{tag}", check=False).returncode]
+    if missing():
+        stage("Building lab images")
+        with open(Path(tempfile.gettempdir()) / "opslance-images.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if todo := missing():
+                run("bash", labs_dir() / "kubernetes/runtime/build.sh", *todo, timeout=3600)
+
+
+# kube-proxy raises the connection tracking limit of its node. That limit belongs to the host, so a container cannot
+# write it, but kube-proxy leaves it alone when it already has the value it wants: 32768 per CPU, from 128 Ki to 1 Mi.
+HOST_CONNTRACK = """
+m=$((32768 * $(getconf _NPROCESSORS_ONLN))); m=$((m < 131072 ? 131072 : m > 1048576 ? 1048576 : m))
+h=/sys/module/nf_conntrack/parameters/hashsize
+[ $(cat $h) -ge $((m / 4)) ] || echo $((m / 4)) > $h
+echo $m > /proc/sys/net/netfilter/nf_conntrack_max
+"""
+
+
 def _start_bare(session: str, image: str) -> None:
     n = name(session)
-    for alias, container in node_names(session, "bare").items():
+    run("docker", "run", "--rm", "--privileged", "--network", "host", "--entrypoint", "bash", image, "-ec", HOST_CONNTRACK)
+    nodes = node_names(session, "bare")
+    for alias, container in nodes.items():
         run("docker", "run", "-d", "--name", container, "--hostname", alias, "--network", n,
             "--network-alias", alias, "--label", f"{LABEL}={session}", "--privileged", "--cgroupns=private",
             "--security-opt", "seccomp=unconfined", "--security-opt", "apparmor=unconfined",
             "--tmpfs", "/tmp", "--tmpfs", "/run", "-v", "/var", "-v", "/lib/modules:/lib/modules:ro", image)
+    for container in nodes.values():
+        run("docker", "exec", container, "timeout", "60", "sh", "-c",
+            "until systemctl is-active -q containerd && systemctl is-active -q ssh; do sleep 1; done")
 
 
 def up(session: str, profile: str, stage=lambda text: None, addons=()) -> None:
@@ -106,7 +136,8 @@ def up(session: str, profile: str, stage=lambda text: None, addons=()) -> None:
         raise ValueError(f"unknown profile {profile!r}")
     down(session)
     v, n = versions(), name(session)
-    image = f"opslance/node:{v['RUNTIME_TAG']}"
+    image = f"opslance/{IMAGES[profile][-1]}:{v['RUNTIME_TAG']}"
+    _build_images(profile, v["RUNTIME_TAG"], stage)
     try:
         _reserve(session, v["RUNTIME_TAG"])
         stage("Creating nodes")
