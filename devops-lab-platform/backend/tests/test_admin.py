@@ -148,3 +148,9 @@ def test_analytics_window_validation(client, admin_headers):
 
 def test_analytics_rejects_students(client, student_headers):
     assert client.get("/api/admin/analytics", headers=student_headers).status_code == 403
+
+
+def test_duplicate_student_gets_a_plain_message(client, admin_headers, make_student):
+    r = client.post("/api/admin/students", headers=admin_headers,
+                    json={"full_name": "Twin", "email": make_student().email, "password": "Temp-2026-pass!"})
+    assert (r.status_code, r.json()["detail"]) == (400, "Email already exists")

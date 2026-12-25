@@ -501,8 +501,10 @@ def upsert_course(db, spec) -> None:
         setattr(course, key, spec.get(key))
     course.published_at = spec.get("published_at")
 
-    # weeks: wipe and re-create (cascade delete-orphan keeps rows consistent)
-    db.query(models.CourseWeek).filter_by(course_id=course.id).delete()
+    # weeks are seeded once: an edited plan, and the ticks that point at it, survive a restart
+    if db.query(models.CourseWeek).filter_by(course_id=course.id).first():
+        db.commit()
+        return
     for wspec in spec["weeks"]:
         db.add(models.CourseWeek(
             course_id=course.id,

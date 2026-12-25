@@ -1,4 +1,4 @@
-"""lab.yaml (schema v2) loader + check.sh output parser.
+"""lab.yaml loader (schema v2, and v3 section labs) + check.sh output parser.
 
 Question content is read from the labs repo on disk (mounted at /labs-repo in
 compose; LABS_HOST_PATH elsewhere) and cached by file mtime. Grading output is
@@ -9,8 +9,13 @@ import json
 import os
 import re
 import threading
+import time
 
 import yaml
+
+from logging_setup import get_logger
+
+logger = get_logger("lab_content")
 
 CHECK_CALL_RE = re.compile(r'(?:^|\n)\s*(run_check|task)\s+(\d+)\s+"((?:[^"\\]|\\.)*)"')
 
@@ -33,6 +38,71 @@ def labs_root() -> str:
             if os.path.exists(path):
                 return path
     return root
+
+
+# ---- schema v3: labs/kubernetes/cka/<NN-section>, lab id cka-<NN-section> ----
+
+V3_ID_RE = re.compile(r"cka-(\d\d-[a-z0-9-]+)")
+V3_CACHE_SECONDS = 60
+
+
+def v3_lab_dir(lab_id: str):
+    m = V3_ID_RE.fullmatch(lab_id or "")
+    path = os.path.join(labs_root(), "kubernetes", "cka", m.group(1)) if m else ""
+    return path if path and os.path.isfile(os.path.join(path, "lab.yaml")) else None
+
+
+def list_v3_labs() -> list:
+    root = os.path.join(labs_root(), "kubernetes", "cka")
+    ids = [f"cka-{name}" for name in sorted(os.listdir(root))] if os.path.isdir(root) else []
+    return [i for i in ids if v3_lab_dir(i)]
+
+
+def _load_v3(lab_id: str, lab_dir: str):
+    def read(*parts):
+        with open(os.path.join(lab_dir, *parts), encoding="utf-8") as f:
+            return f.read()
+
+    lab = yaml.safe_load(read("lab.yaml"))
+    questions = []
+    for order, name in enumerate(lab["questions"], 1):
+        parts = re.split(r"^## ", read("questions", name, "hints.md"), flags=re.M)[1:]
+        hints = [{"title": title.strip(), "content": content.strip()}
+                 for title, _, content in (p.partition("\n") for p in parts)]
+        questions.append({
+            **yaml.safe_load(read("questions", name, "question.yaml")),
+            "order": order,
+            "hints": hints,
+            "prompt_md": read("questions", name, "prompt.md"),
+            "solution_md": read("questions", name, "solution.md"),
+        })
+    return {
+        "schema_version": 3,
+        "lab": lab_id,
+        "title": lab["title"],
+        "section": lab["section"],
+        "category": "kubernetes",
+        "domain": None,
+        "pass_mark": int(lab["pass_mark"]),
+        "grading_scale": "points",
+        "total": sum(int(q["weight"]) for q in questions),
+        "time_limit_minutes": lab["time_limit_minutes"],
+    }, questions
+
+
+def _get_v3(lab_id: str, lab_dir: str):
+    with _lock:
+        entry = _cache.get(lab_dir)
+    if entry and time.monotonic() - entry[0] < V3_CACHE_SECONDS:
+        return entry[1]
+    try:
+        content = _load_v3(lab_id, lab_dir)
+    except Exception as e:  # a lab still being written must not break the others
+        logger.error("v3_lab_unreadable", lab_id=lab_id, error=str(e))
+        content = None
+    with _lock:
+        _cache[lab_dir] = (time.monotonic(), content)
+    return content
 
 
 def _scan_lab_dirs() -> dict:
@@ -97,7 +167,11 @@ def load_lab_doc(lab_id: str):
 def get_questions(lab_id: str):
     """(lab_meta dict, [question dicts]) or None. Question dicts are the lab.yaml
     question mappings (id/order/domain/weight/prompt/context/hints/solution/
-    explanation/check/time_target_minutes)."""
+    explanation/check/time_target_minutes). A v3 lab has meta["schema_version"] == 3
+    and question.yaml fields plus prompt_md, solution_md and hints."""
+    v3_dir = v3_lab_dir(lab_id)
+    if v3_dir:
+        return _get_v3(lab_id, v3_dir)
     doc = load_lab_doc(lab_id)
     if not doc:
         return None

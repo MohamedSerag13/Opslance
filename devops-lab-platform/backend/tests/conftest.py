@@ -29,6 +29,7 @@ os.environ["ADMIN_EMAIL"] = "admin@opslance.local"
 os.environ["ADMIN_PASSWORD"] = "Admin@2025!"
 os.environ["ADMIN_FULL_NAME"] = "Admin"
 os.environ["LABS_HOST_PATH"] = LABS_DIR
+os.environ["PGTZ"] = "UTC"  # like the containers: the app stores naive UTC
 os.environ.pop("SENDGRID_API_KEY", None)  # email tasks no-op without a key
 
 import pgserver  # noqa: E402
@@ -175,7 +176,7 @@ def force_running(db, session_id: str, container="container-x") -> None:
 
 def fake_checker(output: str, exit_code: int = 0):
     """Stub for verification.exec_in_container with a canned check.sh output."""
-    return lambda container_name, command: (exit_code, output)
+    return lambda container_name, command, **kw: (exit_code, output)
 
 
 LINUX_PASS_OUTPUT = (

@@ -100,7 +100,7 @@ def _start_bare(session: str, image: str) -> None:
             "--tmpfs", "/tmp", "--tmpfs", "/run", "-v", "/var", "-v", "/lib/modules:/lib/modules:ro", image)
 
 
-def up(session: str, profile: str, stage=lambda text: None) -> None:
+def up(session: str, profile: str, stage=lambda text: None, addons=()) -> None:
     """Start a session. Safe to call again after a failure: leftovers are removed first."""
     if profile not in PROFILES:
         raise ValueError(f"unknown profile {profile!r}")
@@ -124,6 +124,8 @@ def up(session: str, profile: str, stage=lambda text: None) -> None:
         for alias, container in nodes.items():
             mem = "1800m" if alias == "controlplane" else "900m"
             run("docker", "update", "--memory", mem, "--memory-swap", mem, "--pids-limit", "4096", container)
+            # kindnet finds its node's Pods by hostname; with kind's container name no NetworkPolicy has any effect
+            run("docker", "exec", container, "hostname", alias)
         _connect(session, nodes)
         if profile != "bare":
             for role, user, home in (("ws", "candidate", "/home/candidate"), ("grader", "root", "/root")):
@@ -131,9 +133,13 @@ def up(session: str, profile: str, stage=lambda text: None) -> None:
                     f"mkdir -p {home}/.kube && umask 077 && cat > {home}/.kube/config", input=kubeconfig)
             stage("Waiting for the control plane")
             grade_exec(session, f"retry 60 sh -c '[ $(kubectl get nodes --no-headers | wc -l) = {len(nodes)} ]' && "
+                       "kubectl -n kube-system delete pod -l k8s-app=kindnet --wait >/dev/null && "  # started with the old hostname
+                       "kubectl -n kube-system rollout status ds/kindnet --timeout=90s && "
                        "kubectl wait --for=condition=Ready node --all --timeout=90s && "
                        "kubectl -n kube-system rollout status deploy/coredns --timeout=90s && "
                        "retry 30 kubectl -n default get serviceaccount default", check=True)
+            for addon in addons:
+                _addon(session, addon)
     except Exception:
         down(session)
         raise
@@ -141,6 +147,19 @@ def up(session: str, profile: str, stage=lambda text: None) -> None:
 
 def _ip(container: str) -> str:
     return run("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", container).stdout.strip()
+
+
+def _addon(session: str, addon: str) -> None:
+    """Apply runtime/addons/<addon>*.yaml in name order and wait until its Pods are ready."""
+    files = sorted((labs_dir() / "kubernetes/runtime/addons").glob(f"{addon}*.yaml"))
+    if not files:
+        raise ValueError(f"unknown addon {addon!r}")
+    for f in files:
+        run("docker", "exec", "-i", f"{name(session)}-grader", "kubectl", "apply", "--server-side", "-f", "-",
+            input=f.read_text())
+        grade_exec(session, "kubectl wait --for=condition=Established crd --all --timeout=30s 2>/dev/null; "
+                   "for d in $(kubectl get deploy -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {end}'); do "
+                   "kubectl -n ${d%/*} rollout status deploy/${d#*/} --timeout=90s || exit 1; done", check=True)
 
 
 def _connect(session: str, nodes: dict) -> None:
@@ -187,6 +206,13 @@ def ws_exec(session: str, script: str, check=False, timeout=300):
                "shopt -s expand_aliases; alias k=kubectl\n" + script, check=check, timeout=timeout)
 
 
+def lab_dir(lab_id: str) -> Path | None:
+    """Folder of a v3 section lab (`cka-14-kustomize-basics`), or None for any other lab id."""
+    m = re.fullmatch(r"cka-(\d\d-[a-z0-9-]+)", lab_id or "")
+    path = labs_dir() / "kubernetes/cka" / m.group(1) if m else None
+    return path if path and (path / "lab.yaml").is_file() else None
+
+
 def load_lab(path: Path) -> dict:
     lab = yaml.safe_load((path / "lab.yaml").read_text())
     lab["dir"] = path
@@ -199,9 +225,14 @@ def setup(session: str, q: dict) -> None:
     grade_exec(session, "set -euo pipefail\n" + (q["dir"] / "setup.sh").read_text(), check=True)
 
 
+def restore(session: str, q: dict) -> None:
+    """Remove what this question put in the cluster, without injecting it again."""
+    grade_exec(session, "set -euo pipefail\n" + (q["dir"] / "reset.sh").read_text(), check=True)
+
+
 def reset(session: str, q: dict) -> None:
     """reset.sh removes this question's objects, then setup.sh rebuilds its starting state."""
-    grade_exec(session, "set -euo pipefail\n" + (q["dir"] / "reset.sh").read_text(), check=True)
+    restore(session, q)
     setup(session, q)
 
 
@@ -216,12 +247,12 @@ def verify(session: str, q: dict, retry_cap: int | None = None) -> dict:
         raise RuntimeError(f"verify.sh of {q['id']} gave no report: {(p.stderr or p.stdout)[-500:]}") from e
 
 
-def wait_for_slot(session: str, profile: str, minutes: int = 30) -> None:
+def wait_for_slot(session: str, profile: str, addons=(), minutes: int = 30) -> None:
     """up(), but queue while the host is full."""
     end = time.time() + minutes * 60
     while True:
         try:
-            return up(session, profile)
+            return up(session, profile, addons=addons)
         except HostFull:
             if time.time() > end:
                 raise

@@ -1,4 +1,4 @@
-"""Question-by-question runner (lab.yaml schema v2 — see docs/AUTHORING_LABS.md)
+"""Question-by-question runner (lab.yaml schema v2 — see docs/AUTHORING_LABS.md, v3 — see docs/v3/API.md)
 
 Split out of sessions.py: session lifecycle lives there; everything about exam
 attempts lives here. Both share the verification pipeline in verification.py.
@@ -8,16 +8,22 @@ survives refresh. Per-question checks run the SAME bash /check.sh as the
 classic flow and map its output lines to questions by order; finish() does
 one authoritative final run and records a Submission through the same
 gamification path as the classic submit.
+
+v3 section labs differ only in how a question is graded (verify.sh in the
+session's grader, through verification.question_action) and shown.
 """
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 import lab_content
 import models
+import settings_service
 import verification
 from auth import utcnow
 from database import get_db
@@ -28,6 +34,12 @@ from schemas import AttemptCreate, QuestionUpdate
 logger = get_logger("runner")
 
 router = APIRouter()
+
+# Longest wait, per check, for the cluster to converge. An exam check only records a provisional
+# result, so it is short. Final grading must give a change made seconds ago time to roll out.
+EXAM_CHECK_RETRY_CAP = 5
+FINAL_RETRY_CAP = 20
+MISTAKE_DAYS = (1, 3, 7)
 
 
 def _valid_uuid(value: str):
@@ -61,7 +73,7 @@ def _get_attempt_or_404(db: Session, student, s: models.LabSession, attempt_id: 
 def _lab_questions_or_404(lab_id: str):
     content = lab_content.get_questions(lab_id)
     if not content or not content[1]:
-        raise HTTPException(404, "This lab has no lab.yaml (schema v2) — the question runner is not available for it")
+        raise HTTPException(404, "This lab has no lab.yaml — the question runner is not available for it")
     return content  # (lab_meta, questions)
 
 
@@ -70,11 +82,53 @@ def _questions_for_attempt(attempt: models.ExamAttempt, questions: list) -> list
     return sorted([q for q in questions if q["id"] in set(ids)], key=lambda q: q.get("order", 0))
 
 
+def _is_v3(lab_meta: dict) -> bool:
+    return lab_meta.get("schema_version") == 3
+
+
+def _hides_results(attempt: models.ExamAttempt) -> bool:
+    """An active exam must not tell the learner what passes, not even in the raw response."""
+    return attempt.mode == "exam" and attempt.status == "active"
+
+
+def _lock_attempt(db: Session, s: models.LabSession, attempt: models.ExamAttempt, wait: bool = True) -> bool:
+    """One slow action per session at a time, across requests. Released by commit.
+    wait=False gives up at once when another request holds the lock."""
+    lock = "pg_advisory_xact_lock" if wait else "pg_try_advisory_xact_lock"
+    got = db.execute(text(f"SELECT {lock}(hashtext(:k))"), {"k": f"attempt:{s.id}"}).scalar()
+    if got is False:
+        return False
+    db.refresh(s)
+    db.refresh(attempt)
+    return True
+
+
 def _expire_if_needed(db: Session, s: models.LabSession, attempt: models.ExamAttempt,
-                      lab_meta: dict, questions: list, student=None, background_tasks=None):
+                      lab_meta: dict, questions: list, student, background_tasks):
     if (attempt.status == "active" and attempt.mode == "exam" and attempt.expires_at
             and utcnow() >= attempt.expires_at.replace(tzinfo=None)):
-        _finish_attempt(db, s, attempt, lab_meta, questions, student=student, background_tasks=background_tasks)
+        # The UI polls while grading runs: a poll that comes second reports "still active"
+        # instead of piling up behind the first one.
+        if _lock_attempt(db, s, attempt, wait=False):
+            _finish_attempt(db, s, attempt, lab_meta, questions, student, background_tasks)
+
+
+def _v3_question(q: dict, st: models.QuestionState, attempt: models.ExamAttempt) -> dict:
+    hidden = _hides_results(attempt)
+    hints = [] if hidden else q["hints"][:st.hints_revealed]
+    item = {
+        **{k: q.get(k) for k in ("id", "order", "title", "domain", "topics", "difficulty", "weight",
+                                 "minutes", "disruptive", "docs", "prompt_md")},
+        "hints_total": len(q["hints"]),
+        "hints": [{"number": i, **h} for i, h in enumerate(hints, 1)],
+        "flagged": st.flagged,
+        "status": ("answered" if st.checks_run else "unanswered") if hidden else st.status,
+        "solution_viewed": st.solution_viewed,
+        "checks": [] if hidden else json.loads(st.last_output or "[]"),
+    }
+    if attempt.status == "completed":
+        item["solution_md"] = q["solution_md"]
+    return item
 
 
 def _attempt_payload(db: Session, s: models.LabSession, attempt: models.ExamAttempt,
@@ -84,10 +138,11 @@ def _attempt_payload(db: Session, s: models.LabSession, attempt: models.ExamAtte
     domains = {}
     live_earned = 0
     total_weight = 0
+    hidden = _hides_results(attempt)
 
     for q in _questions_for_attempt(attempt, questions):
         st = states.get(q["id"])
-        status = st.status if st else "unanswered"
+        status = st.status if st and not hidden else "unanswered"
         weight = int(q.get("weight") or 0)
         total_weight += weight
         if status == "passed":
@@ -99,8 +154,12 @@ def _attempt_payload(db: Session, s: models.LabSession, attempt: models.ExamAtte
         if status == "passed":
             agg["earned"] += weight
 
+        if _is_v3(lab_meta):
+            items.append(_v3_question(q, st, attempt))
+            continue
+
         hints = q.get("hints") or []
-        revealed = min(st.hints_revealed if st else 0, len(hints))
+        revealed = min(st.hints_revealed if st and not hidden else 0, len(hints))
         item = {
             "id": q["id"],
             "order": q.get("order"),
@@ -116,9 +175,9 @@ def _attempt_payload(db: Session, s: models.LabSession, attempt: models.ExamAtte
             "hints": [{"number": i + 1, "title": h.get("title"), "content": h.get("content")}
                       for i, h in enumerate(hints[:revealed])],
             "flagged": bool(st.flagged) if st else False,
-            "status": status,
+            "status": "answered" if hidden and st and st.checks_run else status,
             "checks_run": st.checks_run if st else 0,
-            "last_output": st.last_output if st else None,
+            "last_output": st.last_output if st and not hidden else None,
         }
         if attempt.status == "completed":
             # review mode: full walkthrough once the attempt is over
@@ -184,36 +243,86 @@ def _apply_check_result(db: Session, attempt: models.ExamAttempt, questions: lis
     return updated
 
 
+def _record_v3_result(st: models.QuestionState, result: dict) -> None:
+    now = utcnow()
+    st.last_passed = result["passed"]
+    st.last_output = json.dumps(result["checks"])
+    st.status = "passed" if result["passed"] else "failed"
+    st.updated_at = now
+    if result["passed"] and not st.first_passed_at:
+        st.first_passed_at = now
+
+
+def _grade_v3(s: models.LabSession, attempt: models.ExamAttempt, questions: list) -> None:
+    """Final grading of every question. A disruptive question can only be graded while it is
+    injected, so otherwise the result recorded when the learner left it stands."""
+    states = {qs.question_id: qs for qs in attempt.question_states}
+    todo = [q["id"] for q in _questions_for_attempt(attempt, questions)
+            if not q.get("disruptive") or (s.open_question == q["id"] and states[q["id"]].status != "passed")]
+
+    runtime_id, lab_id = s.runtime_id, s.lab_id
+
+    def verify(qid):
+        try:
+            return verification.question_action(runtime_id, lab_id, qid, "verify", FINAL_RETRY_CAP)
+        except HTTPException:
+            return None  # environment gone or checker broken: keep the recorded state
+
+    with ThreadPoolExecutor(4) as pool:
+        for qid, result in zip(todo, pool.map(verify, todo)):
+            if result:
+                _record_v3_result(states[qid], result)
+
+
+def _review_mistake(db: Session, student, lab_id: str, question_id: str, missed: bool) -> None:
+    """Spaced repetition: a miss is due in 1 day; each pass when due moves it to 3, then 7 days, then closes it."""
+    now = utcnow()
+    row = db.query(models.Mistake).filter_by(
+        student_id=student.id, lab_id=lab_id, question_id=question_id).first()
+    if missed:
+        if row is None:
+            row = models.Mistake(student_id=student.id, lab_id=lab_id, question_id=question_id)
+            db.add(row)
+        row.step, row.missed_at, row.resolved = 1, now, False
+        row.due_at = now + timedelta(days=MISTAKE_DAYS[0])
+    elif row and not row.resolved and row.due_at.replace(tzinfo=None) <= now:
+        if row.step >= len(MISTAKE_DAYS):
+            row.resolved = True
+        else:
+            row.step += 1
+            row.due_at = now + timedelta(days=MISTAKE_DAYS[row.step - 1])
+
+
 def _finish_attempt(db: Session, s: models.LabSession, attempt: models.ExamAttempt,
-                    lab_meta: dict, questions: list, student=None, background_tasks=None):
-    """Complete an attempt: one authoritative final check.sh run (when the
+                    lab_meta: dict, questions: list, student, background_tasks):
+    """Complete an attempt: one authoritative final grading run (when the
     container is reachable) re-maps live state onto every question, then scores
-    against the pass mark. On a pass it records a Submission through the same
-    gamification path as the classic submit."""
+    against the pass mark. Every finished attempt records a Submission; a pass
+    goes through the same gamification path as the classic submit."""
+    _lock_attempt(db, s, attempt)
     if attempt.status != "active":
         return
+    v3 = _is_v3(lab_meta)
     final_output = None
     if s.status == "running" and s.container_name:
-        try:
-            _exit_code, final_output = verification.exec_in_container(s.container_name, "bash /check.sh")
-            results, mapped = lab_content.map_output_to_questions(final_output, questions)
-            if mapped:
-                _apply_check_result(db, attempt, questions, results, force=True)
-        except HTTPException:
-            final_output = None  # container gone — grade from stored per-question states
+        if v3:
+            _grade_v3(s, attempt, questions)
+        else:
+            try:
+                _exit_code, final_output = verification.exec_in_container(
+                    s.container_name, "bash /check.sh", timeout=verification.FULL_CHECK_TIMEOUT)
+                results, mapped = lab_content.map_output_to_questions(final_output, questions)
+                if mapped:
+                    _apply_check_result(db, attempt, questions, results, force=True)
+            except HTTPException:
+                final_output = None  # container gone — grade from stored per-question states
 
     states = {qs.question_id: qs for qs in attempt.question_states}
-    ids = set(json.loads(attempt.question_ids or "[]"))
-    score_total = 0
-    score_earned = 0
-    for q in questions:
-        if q["id"] not in ids:
-            continue
-        w = int(q.get("weight") or 0)
-        score_total += w
-        st = states.get(q["id"])
-        if st and st.status == "passed":
-            score_earned += w
+    taken = _questions_for_attempt(attempt, questions)
+    weights = {q["id"]: int(q.get("weight") or 0) for q in taken}
+    earned = {qid: w for qid, w in weights.items() if states[qid].status == "passed"}
+    score_total = sum(weights.values())
+    score_earned = sum(earned.values())
 
     attempt.score_total = score_total
     attempt.score_earned = score_earned
@@ -222,33 +331,77 @@ def _finish_attempt(db: Session, s: models.LabSession, attempt: models.ExamAttem
     attempt.status = "completed"
     attempt.finished_at = utcnow()
 
-    if attempt.passed and student is not None and background_tasks is not None:
-        attempt_number = db.query(models.Submission).filter_by(
-            session_id=s.id, student_id=student.id).count() + 1
-        time_taken = None
-        if attempt.started_at:
-            delta = attempt.finished_at - attempt.started_at.replace(tzinfo=None)
-            time_taken = int(delta.total_seconds() / 60)
-        sub = models.Submission(
-            session_id=s.id,
-            student_id=student.id,
-            lab_id=s.lab_id,
-            attempt_number=attempt_number,
-            passed=True,
-            verification_output=final_output or "",
-            score=score_earned,
-            hints_used=0,
-            time_taken_minutes=time_taken,
-        )
-        db.add(sub)
+    attempt_number = db.query(models.Submission).filter_by(
+        session_id=s.id, student_id=student.id).count() + 1
+    time_taken = None
+    if attempt.started_at:
+        delta = attempt.finished_at - attempt.started_at.replace(tzinfo=None)
+        time_taken = int(delta.total_seconds() / 60)
+    db.add(models.Submission(
+        session_id=s.id,
+        student_id=student.id,
+        lab_id=s.lab_id,
+        attempt_number=attempt_number,
+        passed=attempt.passed,
+        verification_output=final_output or "",
+        score=score_earned,
+        hints_used=0,
+        time_taken_minutes=time_taken,
+    ))
+    # v3 pays per question, passed attempt or not; v2 pays the lab score on a pass
+    awards = earned if v3 else {"": score_earned}
+    if attempt.passed:
         verification.record_passed_submission(db, background_tasks, student, s, score_earned,
-                                              final_output or "", hints_used=0,
-                                              time_taken=time_taken, attempt_number=attempt_number)
+                                              time_taken, attempt_number, awards)
+    elif v3:
+        verification.award_xp(db, student, s.lab_id, awards)
+
+    if v3:
+        for qid in weights:
+            st = states[qid]
+            if qid not in earned or st.solution_viewed:
+                # questions never touched in practice were skipped, not missed
+                if attempt.mode == "exam" or st.checks_run or st.hints_revealed or st.solution_viewed:
+                    _review_mistake(db, student, s.lab_id, qid, missed=True)
+            else:
+                _review_mistake(db, student, s.lab_id, qid, missed=False)
     db.commit()
 
 
+def _new_attempt(db: Session, s: models.LabSession, student, mode: str, pass_mark: int, questions: list,
+                 duration_seconds: int | None) -> models.ExamAttempt:
+    expires_at = None
+    if duration_seconds:
+        expires_at = utcnow() + timedelta(seconds=duration_seconds)
+        # the environment must outlive the exam
+        needed = expires_at + timedelta(minutes=settings_service.EXAM_GRACE_MINUTES)
+        if not s.expires_at or s.expires_at.replace(tzinfo=None) < needed:
+            s.expires_at = needed
+    # A solution seen in this environment stays seen: its result is still in the cluster.
+    seen = {row[0] for row in db.query(models.QuestionState.question_id).join(models.ExamAttempt).filter(
+        models.ExamAttempt.session_id == s.id, models.QuestionState.solution_viewed.is_(True))}
+    attempt = models.ExamAttempt(
+        session_id=s.id,
+        student_id=student.id,
+        lab_id=s.lab_id,
+        mode=mode,
+        question_ids=json.dumps([q["id"] for q in questions]),
+        pass_mark=pass_mark,
+        score_total=sum(int(q.get("weight") or 0) for q in questions),
+        duration_seconds=duration_seconds,
+        expires_at=expires_at,
+    )
+    db.add(attempt)
+    db.flush()
+    for q in questions:
+        db.add(models.QuestionState(attempt_id=attempt.id, question_id=q["id"], solution_viewed=q["id"] in seen))
+    db.commit()
+    db.refresh(attempt)
+    return attempt
+
+
 @router.post("/{session_id}/attempts")
-def create_attempt(session_id: str, data: AttemptCreate | None = None, db: Session = Depends(get_db), student=Depends(rate_limit_student)):
+def create_attempt(session_id: str, background_tasks: BackgroundTasks, data: AttemptCreate | None = None, db: Session = Depends(get_db), student=Depends(rate_limit_student)):
     s = _get_session_or_404(db, student, session_id)
     if s.status != "running":
         raise HTTPException(400, f"Session is not running (status: {s.status})")
@@ -261,33 +414,17 @@ def create_attempt(session_id: str, data: AttemptCreate | None = None, db: Sessi
 
     existing = db.query(models.ExamAttempt).filter_by(session_id=s.id, status="active").first()
     if existing:
-        _expire_if_needed(db, s, existing, lab_meta, questions)
+        _expire_if_needed(db, s, existing, lab_meta, questions, student, background_tasks)
         if existing.status == "active":
             return _attempt_payload(db, s, existing, lab_meta, questions)
 
-    duration_seconds = None
-    expires_at = None
-    if mode == "exam" and lab_meta.get("time_limit_minutes"):
-        duration_seconds = int(lab_meta["time_limit_minutes"]) * 60
-        expires_at = utcnow() + timedelta(seconds=duration_seconds)
+    # solved questions stay solved in the cluster, so an exam needs an untouched one
+    if mode == "exam" and _is_v3(lab_meta) and db.query(models.ExamAttempt).filter_by(session_id=s.id).first():
+        raise HTTPException(409, "An exam needs a fresh environment. End this lab, start it again, then choose Exam mode.")
 
-    attempt = models.ExamAttempt(
-        session_id=s.id,
-        student_id=student.id,
-        lab_id=s.lab_id,
-        mode=mode,
-        question_ids=json.dumps([q["id"] for q in questions]),
-        pass_mark=int(lab_meta.get("pass_mark") or 70),
-        score_total=int(lab_meta.get("total") or 100),
-        duration_seconds=duration_seconds,
-        expires_at=expires_at,
-    )
-    db.add(attempt)
-    db.flush()
-    for q in questions:
-        db.add(models.QuestionState(attempt_id=attempt.id, question_id=q["id"]))
-    db.commit()
-    db.refresh(attempt)
+    time_limit = lab_meta.get("time_limit_minutes") if mode == "exam" else None
+    attempt = _new_attempt(db, s, student, mode, int(lab_meta.get("pass_mark") or 70), questions,
+                           int(time_limit) * 60 if time_limit else None)
     return _attempt_payload(db, s, attempt, lab_meta, questions)
 
 
@@ -298,7 +435,7 @@ def get_active_attempt(session_id: str, background_tasks: BackgroundTasks, db: S
     if not attempt:
         raise HTTPException(404, "No active attempt")
     lab_meta, questions = _lab_questions_or_404(s.lab_id)
-    _expire_if_needed(db, s, attempt, lab_meta, questions, student=student, background_tasks=background_tasks)
+    _expire_if_needed(db, s, attempt, lab_meta, questions, student, background_tasks)
     db.refresh(attempt)
     return _attempt_payload(db, s, attempt, lab_meta, questions)
 
@@ -308,7 +445,7 @@ def get_attempt(session_id: str, attempt_id: str, background_tasks: BackgroundTa
     s = _get_session_or_404(db, student, session_id)
     attempt = _get_attempt_or_404(db, student, s, attempt_id)
     lab_meta, questions = _lab_questions_or_404(s.lab_id)
-    _expire_if_needed(db, s, attempt, lab_meta, questions, student=student, background_tasks=background_tasks)
+    _expire_if_needed(db, s, attempt, lab_meta, questions, student, background_tasks)
     db.refresh(attempt)
     return _attempt_payload(db, s, attempt, lab_meta, questions)
 
@@ -336,17 +473,43 @@ def update_question(session_id: str, attempt_id: str, question_id: str, data: Qu
     return {"ok": True, "question_id": question_id, "flagged": qs.flagged}
 
 
-@router.post("/{session_id}/attempts/{attempt_id}/questions/{question_id}/check")
-def check_question(session_id: str, attempt_id: str, question_id: str,
-                   db: Session = Depends(get_db), student=Depends(rate_limit_student)):
+def _live_question(db: Session, student, session_id: str, attempt_id: str, question_id: str, background_tasks):
+    """(session, attempt, lab_meta, questions, question, state) for an action on the running environment."""
     s = _get_session_or_404(db, student, session_id)
     attempt = _get_attempt_or_404(db, student, s, attempt_id)
+    lab_meta, questions = _lab_questions_or_404(s.lab_id)
+    _expire_if_needed(db, s, attempt, lab_meta, questions, student, background_tasks)
     if attempt.status != "active":
         raise HTTPException(400, "Attempt is completed")
     if s.status != "running":
         raise HTTPException(400, f"Session is not running (status: {s.status})")
     if not s.container_name:
         raise HTTPException(400, "Container not assigned yet — lab may still be starting")
+    q = next((q for q in _questions_for_attempt(attempt, questions) if q["id"] == question_id), None)
+    if not q:
+        raise HTTPException(404, "Question not part of this attempt")
+    st = next(qs for qs in attempt.question_states if qs.question_id == question_id)
+    s.last_activity_at = utcnow()
+    return s, attempt, lab_meta, questions, q, st
+
+
+def _live_v3_question(*args):
+    found = _live_question(*args)
+    if not _is_v3(found[2]):
+        raise HTTPException(404, "Not available for this lab")
+    return found
+
+
+def _need_injected(s: models.LabSession, q: dict) -> None:
+    if q.get("disruptive") and s.open_question != q["id"]:
+        raise HTTPException(409, "Open this question first: it changes the cluster only while it is open")
+
+
+@router.post("/{session_id}/attempts/{attempt_id}/questions/{question_id}/check")
+def check_question(session_id: str, attempt_id: str, question_id: str, background_tasks: BackgroundTasks,
+                   db: Session = Depends(get_db), student=Depends(rate_limit_student)):
+    s, attempt, lab_meta, questions, q, st = _live_question(
+        db, student, session_id, attempt_id, question_id, background_tasks)
 
     # rate limit: max 40 checks / 5 min per attempt + 2s cooldown per question
     rl_key = f"qcheck:{student.id}:{attempt.id}"
@@ -361,10 +524,8 @@ def check_question(session_id: str, attempt_id: str, question_id: str,
     if not redis_client.set(gate_key, 1, nx=True, ex=2):
         raise HTTPException(429, "Slow down — you can re-check a question every 2 seconds")
 
-    lab_meta, questions = _lab_questions_or_404(s.lab_id)
-    q = next((q for q in _questions_for_attempt(attempt, questions) if q["id"] == question_id), None)
-    if not q:
-        raise HTTPException(404, "Question not part of this attempt")
+    if _is_v3(lab_meta):
+        return _check_v3(db, s, attempt, questions, q, st, student)
 
     # Per-question validation: CKA checkers accept `bash /check.sh <n>` to grade a
     # single task — one check runs, not the whole lab. Falls back to a full check
@@ -378,8 +539,9 @@ def check_question(session_id: str, attempt_id: str, question_id: str,
         result = results[q["order"] - 1] if mapped else None
 
     states = {qs.question_id: qs for qs in attempt.question_states}
-    st = states.get(q["id"])
     if result is None:
+        if _hides_results(attempt):
+            return {"recorded": True}
         return {
             "question_id": q["id"],
             "mapped": False,
@@ -398,6 +560,8 @@ def check_question(session_id: str, attempt_id: str, question_id: str,
     elif st.status != "failed":
         st.status = "failed"
     db.commit()
+    if _hides_results(attempt):
+        return {"recorded": True}
 
     live_earned = sum(int(qq.get("weight") or 0) for qq in _questions_for_attempt(attempt, questions)
                       if states[qq["id"]].status == "passed")
@@ -414,6 +578,84 @@ def check_question(session_id: str, attempt_id: str, question_id: str,
                    if result["passed"]
                    else "✕ Not passing yet — fix your cluster state, then check again.",
     }
+
+
+def _check_v3(db: Session, s, attempt, questions: list, q: dict, st, student) -> dict:
+    exam = attempt.mode == "exam"
+    _need_injected(s, q)
+    result = verification.question_action(s.runtime_id, s.lab_id, q["id"], "verify",
+                                          EXAM_CHECK_RETRY_CAP if exam else None)
+    db.refresh(attempt)
+    if attempt.status != "active":
+        raise HTTPException(400, "Attempt is completed")
+    st.checks_run += 1
+    _record_v3_result(st, result)
+    weights = {x["id"]: int(x["weight"]) for x in _questions_for_attempt(attempt, questions)}
+    attempt.score_earned = sum(weights[x.question_id] for x in attempt.question_states if x.status == "passed")
+    if not exam and result["passed"]:
+        verification.award_xp(db, student, s.lab_id, {q["id"]: weights[q["id"]]})
+        if not st.solution_viewed:
+            _review_mistake(db, student, s.lab_id, q["id"], missed=False)
+    db.commit()
+    if exam:
+        return {"recorded": True}
+    return {"passed": result["passed"], "checks": result["checks"],
+            "score_earned": attempt.score_earned, "score_total": attempt.score_total}
+
+
+@router.post("/{session_id}/attempts/{attempt_id}/questions/{question_id}/open")
+def open_question(session_id: str, attempt_id: str, question_id: str, background_tasks: BackgroundTasks,
+                  db: Session = Depends(get_db), student=Depends(rate_limit_student)):
+    """Inject a disruptive question. The previous one is graded, then restored, because
+    its result cannot be checked once the cluster is repaired."""
+    s, attempt, _meta, questions, q, _st = _live_v3_question(
+        db, student, session_id, attempt_id, question_id, background_tasks)
+    _lock_attempt(db, s, attempt)
+    previous = s.open_question
+    if previous != q["id"]:
+        if previous:
+            st = next((x for x in attempt.question_states if x.question_id == previous), None)
+            if st and attempt.status == "active" and st.status != "passed":
+                result = verification.question_action(s.runtime_id, s.lab_id, previous, "verify", FINAL_RETRY_CAP)
+                if result["passed"] or st.checks_run:
+                    _record_v3_result(st, result)
+            verification.question_action(s.runtime_id, s.lab_id, previous, "restore")
+            s.open_question = None
+        if q.get("disruptive"):
+            try:
+                verification.question_action(s.runtime_id, s.lab_id, q["id"], "setup")
+            except HTTPException:
+                db.commit()  # the previous question is restored even though this injection failed
+                raise
+            s.open_question = q["id"]
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/{session_id}/attempts/{attempt_id}/questions/{question_id}/reset")
+def reset_question(session_id: str, attempt_id: str, question_id: str, background_tasks: BackgroundTasks,
+                   db: Session = Depends(get_db), student=Depends(rate_limit_student)):
+    s, attempt, _meta, _questions, q, st = _live_v3_question(
+        db, student, session_id, attempt_id, question_id, background_tasks)
+    _lock_attempt(db, s, attempt)
+    _need_injected(s, q)
+    verification.question_action(s.runtime_id, s.lab_id, q["id"], "reset")
+    st.status, st.checks_run, st.last_passed, st.last_output = "unanswered", 0, None, None
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/{session_id}/attempts/{attempt_id}/questions/{question_id}/solution")
+def show_solution(session_id: str, attempt_id: str, question_id: str, background_tasks: BackgroundTasks,
+                  db: Session = Depends(get_db), student=Depends(rate_limit_student)):
+    _s, attempt, _meta, _questions, q, st = _live_v3_question(
+        db, student, session_id, attempt_id, question_id, background_tasks)
+    if attempt.mode == "exam":
+        raise HTTPException(403, "Solutions are disabled in exam mode")
+    if not st.first_passed_at:  # reading it after solving the question costs nothing
+        st.solution_viewed = True
+    db.commit()
+    return {"solution_md": q["solution_md"]}
 
 
 @router.post("/{session_id}/attempts/{attempt_id}/questions/{question_id}/hint")
@@ -454,10 +696,9 @@ def finish_attempt(session_id: str, attempt_id: str, background_tasks: Backgroun
                    db: Session = Depends(get_db), student=Depends(rate_limit_student)):
     s = _get_session_or_404(db, student, session_id)
     attempt = _get_attempt_or_404(db, student, s, attempt_id)
-    if attempt.status != "active":
-        raise HTTPException(400, "Attempt is already completed")
     lab_meta, questions = _lab_questions_or_404(s.lab_id)
-    _finish_attempt(db, s, attempt, lab_meta, questions, student=student, background_tasks=background_tasks)
+    # finishing twice (a retry after a lost response) returns the same result
+    _finish_attempt(db, s, attempt, lab_meta, questions, student, background_tasks)
     db.refresh(attempt)
     return _attempt_payload(db, s, attempt, lab_meta, questions)
 
@@ -474,27 +715,16 @@ def retry_failed_questions(session_id: str, attempt_id: str, db: Session = Depen
     if not failed_ids:
         raise HTTPException(400, "Nothing to retry — every question passed")
 
-    duration_seconds = None
-    expires_at = None
-    if attempt.mode == "exam" and attempt.duration_seconds:
-        duration_seconds = attempt.duration_seconds
-        expires_at = utcnow() + timedelta(seconds=duration_seconds)
+    if s.status == "submitted":
+        s.status = "running"  # passing closed the session, but its environment is still up
+    if s.status != "running":
+        raise HTTPException(400, f"Session is not running (status: {s.status}) — launch the lab again")
+    active = db.query(models.ExamAttempt).filter_by(session_id=s.id, status="active").first()
+    if active:
+        db.commit()
+        return _attempt_payload(db, s, active, lab_meta, questions)
 
-    retry = models.ExamAttempt(
-        session_id=s.id,
-        student_id=student.id,
-        lab_id=s.lab_id,
-        mode=attempt.mode,
-        question_ids=json.dumps(failed_ids),
-        pass_mark=attempt.pass_mark,
-        score_total=sum(int(q.get("weight") or 0) for q in questions if q["id"] in set(failed_ids)),
-        duration_seconds=duration_seconds,
-        expires_at=expires_at,
-    )
-    db.add(retry)
-    db.flush()
-    for qid in failed_ids:
-        db.add(models.QuestionState(attempt_id=retry.id, question_id=qid))
-    db.commit()
-    db.refresh(retry)
+    retry = _new_attempt(db, s, student, attempt.mode, attempt.pass_mark,
+                         [q for q in questions if q["id"] in failed_ids],
+                         attempt.duration_seconds if attempt.mode == "exam" else None)
     return _attempt_payload(db, s, retry, lab_meta, questions)

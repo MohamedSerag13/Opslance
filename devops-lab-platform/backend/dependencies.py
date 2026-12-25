@@ -51,7 +51,7 @@ def rate_limit_student(student=Depends(get_current_student)):
 
     pipe = redis_client.pipeline()
     pipe.incr(key)
-    pipe.expire(key, 60)
+    pipe.expire(key, 60, nx=True)  # nx: later calls must not extend the window, or steady polling locks the learner out
     pipe.execute()
 
     return student
@@ -68,5 +68,5 @@ def enforce_rate_limit(key: str, limit: int, window_seconds: int, detail: str = 
 
     pipe = redis_client.pipeline()
     pipe.incr(key)
-    pipe.expire(key, window_seconds)
+    pipe.expire(key, window_seconds, nx=True)
     pipe.execute()

@@ -1,16 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from database import get_db
 import models
-from dependencies import require_admin
-import docker
+from dependencies import redis_client, require_admin
+from routers.sessions import stop_job
 
 router = APIRouter()
-
-try:
-    client = docker.from_env()
-except:
-    client = None
 
 @router.get("")
 def get_environments(db: Session = Depends(get_db), admin=Depends(require_admin)):
@@ -30,17 +25,14 @@ def get_environments(db: Session = Depends(get_db), admin=Depends(require_admin)
 
 @router.delete("/{container_name}")
 def kill_environment(container_name: str, db: Session = Depends(get_db), admin=Depends(require_admin)):
-    if not client:
-        raise HTTPException(500, "Docker client unavailable")
-    try:
-        container = client.containers.get(container_name)
-        container.stop()
-        container.remove()
-    except Exception as e:
-        pass # Ignore if not found
-    
-    db.query(models.LabSession).filter_by(container_name=container_name).update({"status": "killed"})
+    # The backend has no Docker socket: the lab-manager stops the whole environment.
+    sessions = db.query(models.LabSession).filter_by(container_name=container_name).all()
+    jobs = [stop_job(s) for s in sessions]
+    for s in sessions:
+        s.status = "killed"
     db.commit()
+    for job in jobs:
+        redis_client.lpush("lab_jobs", job)
     import settings_service
     settings_service.write_audit(db, admin.get("email", "admin"), "environment.kill", container_name, None)
     return {"status": "killed"}

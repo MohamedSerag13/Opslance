@@ -123,3 +123,12 @@ def test_global_student_budget_60_per_min(client, make_student, make_lab):
         last = client.get("/api/labs", headers=h)
     assert last.status_code == 429
     assert "Too many requests" in last.json()["detail"]
+
+
+def test_steady_polling_does_not_extend_the_window(client, make_student):
+    st = make_student()
+    h = login_headers(st.email, "Passw0rd!")
+    client.get("/api/labs", headers=h)
+    FAKE_REDIS.expire(f"rate_limit:{st.id}", 5)
+    client.get("/api/labs", headers=h)
+    assert 0 < FAKE_REDIS.ttl(f"rate_limit:{st.id}") <= 5
