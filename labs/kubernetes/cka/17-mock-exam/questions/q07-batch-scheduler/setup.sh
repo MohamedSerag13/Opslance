@@ -1,4 +1,4 @@
-C="ssh -o ConnectTimeout=5 controlplane" good=/root/q07-controlplane.tar
+C="ssh -o ConnectTimeout=10 controlplane" good=/root/q07-controlplane.tar
 # keep one copy of the originals, taken only while the default scheduler is healthy
 if [ ! -s $good ] && kubectl -n kube-system wait --for=condition=Ready pod/kube-scheduler-controlplane --timeout=90s >/dev/null; then
   $C "tar -C / -cf - etc/kubernetes var/lib/kubelet/config.yaml" > $good.tmp
@@ -71,4 +71,4 @@ spec:
     hostPath: {path: /etc/kubernetes/batch-scheduler, type: Directory}
 Y
 $C "cat /etc/kubernetes/manifests/batch-scheduler.yaml /etc/kubernetes/batch-scheduler/config.yaml" > /root/q07-broken
-retry 30 kubectl -n kube-system get pod batch-scheduler-controlplane
+retry 90 kubectl -n kube-system get pod batch-scheduler-controlplane || { echo "the kubelet did not pick up batch-scheduler.yaml" >&2; exit 1; }

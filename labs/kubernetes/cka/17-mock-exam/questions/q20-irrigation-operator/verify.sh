@@ -13,5 +13,6 @@ check "ConfigMap valve-north-slope" "open north for 25 minutes" "$(jp $ns cm/val
 t=check-$RANDOM
 if kubectl -n $ns get deploy irrigator >/dev/null 2>&1 && plan $t east 15 | kubectl create -f - >/dev/null 2>&1; then retry 20 kubectl -n $ns get cm valve-$t; fi
 check "The operator reacts to a new WaterPlan" "open east for 15 minutes" "$(jp $ns cm/valve-$t '{.data.command}')" "Does the operator run, and what does its log say?"
-kubectl -n $ns delete waterplans.water.example.com $t --ignore-not-found >/dev/null 2>&1; sleep 0.5
-kubectl -n $ns delete cm valve-$t --ignore-not-found >/dev/null 2>&1
+kubectl -n $ns delete waterplans.water.example.com $t --ignore-not-found >/dev/null 2>&1
+# an operator in the middle of its round can write the ConfigMap once more
+retry 10 sh -c "kubectl -n $ns delete cm valve-$t --ignore-not-found; sleep 3; ! kubectl -n $ns get cm valve-$t"

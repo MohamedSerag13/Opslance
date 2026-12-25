@@ -3,7 +3,7 @@ pvs=$(kubectl get pv -o json | jq -r '.items[] | select(.spec.claimRef.namespace
 drop_ns diary-q09
 while read -r pv node path; do
   [ -n "$pv" ] || continue
-  kubectl delete pv "$pv" --ignore-not-found --timeout=30s >/dev/null
-  case $path in /var/local-path-provisioner/?*) ssh -n -o ConnectTimeout=5 "$node" rm -rf "$path" || true;; esac
+  kubectl delete pv "$pv" --ignore-not-found --timeout=90s >/dev/null
+  case $path in /var/local-path-provisioner/?*) ssh -n -o ConnectTimeout=10 "$node" rm -rf "$path" || true;; esac
 done <<<"$pvs"
 kubectl delete sc diary-keep --ignore-not-found >/dev/null

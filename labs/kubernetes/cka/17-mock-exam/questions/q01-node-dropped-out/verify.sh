@@ -1,4 +1,4 @@
-N="ssh -o ConnectTimeout=5 node02" k="kubectl --request-timeout=5s"
+N="ssh -o ConnectTimeout=10 node02" k="kubectl --request-timeout=5s"
 node() { $k get node node02 -o json 2>/dev/null | jq -r '(.status.conditions[] | select(.type == "Ready").status) + (if .spec.unschedulable then " no" else " yes" end)'; }
 export -f node; export k
 [ "$($N systemctl is-active kubelet 2>/dev/null)" = active ] && retry 60 bash -c '[[ "$(node)" = True* ]]'

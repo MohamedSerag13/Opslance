@@ -15,7 +15,7 @@ spec:
     default: {memory: 256Mi}
     defaultRequest: {memory: 16Mi}
 Y
-retry 15 sh -c 'kubectl -n studio-q04 get quota studio-budget -o jsonpath={.status.hard} | grep -q memory'
+retry 60 sh -c 'kubectl -n studio-q04 get quota studio-budget -o jsonpath={.status.hard} | grep -q memory' || { echo "the quota has no status" >&2; exit 1; }
 # Recreate: in a rolling update the old Pods keep their share of the quota, and even a correct limit can get stuck
 kubectl apply -f - >/dev/null <<'Y'
 apiVersion: apps/v1

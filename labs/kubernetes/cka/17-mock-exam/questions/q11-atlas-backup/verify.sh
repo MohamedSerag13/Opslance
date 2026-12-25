@@ -1,4 +1,4 @@
-C="ssh -o ConnectTimeout=5 controlplane" key=/registry/configmaps/atlas-q11/restore-marker
+C="ssh -o ConnectTimeout=10 controlplane" key=/registry/configmaps/atlas-q11/restore-marker
 t=$(mktemp -d)
 check "ConfigMap restore-marker" "autumn" "$(kubectl --request-timeout=5s -n atlas-q11 get cm restore-marker -o jsonpath='{.data.edition}' 2>/dev/null)" "Look at the ConfigMap in atlas-q11."
 $C "cat /var/backups/atlas-q11.db" > $t/snap.db 2>/dev/null

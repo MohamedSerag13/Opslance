@@ -1,5 +1,5 @@
 fresh_ns notary-q18
-ssh -o ConnectTimeout=5 node01 "mkdir -p /srv/deeds-q18 && echo 'Deed 1716: the old mill' > /srv/deeds-q18/index.html"
+ssh -o ConnectTimeout=10 node01 "mkdir -p /srv/deeds-q18 && echo 'Deed 1716: the old mill' > /srv/deeds-q18/index.html"
 # a claimRef with the uid of a claim that does not exist makes the volume Released
 kubectl get pv deeds-q18 >/dev/null 2>&1 || kubectl create -f - >/dev/null <<'Y'
 apiVersion: v1
@@ -50,4 +50,4 @@ spec:
         persistentVolumeClaim:
           claimName: deeds
 Y
-retry 20 sh -c '[ "$(kubectl get pv deeds-q18 -o jsonpath={.status.phase})" = Released ]'
+retry 60 sh -c '[ "$(kubectl get pv deeds-q18 -o jsonpath={.status.phase})" = Released ]' || { echo "deeds-q18 is not Released" >&2; exit 1; }

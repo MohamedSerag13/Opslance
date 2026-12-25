@@ -3,7 +3,7 @@
 ```bash
 kubectl get nodes                       # node02 NotReady,SchedulingDisabled
 ssh node02
-systemctl status containerd kubelet     # both are stopped and disabled
+systemctl status containerd kubelet --no-pager   # both are stopped and disabled
 systemctl enable --now containerd kubelet
 journalctl -u kubelet -n 20 --no-pager  # connection refused on port 6444
 sed -i '/server:/s/:6444/:6443/' /etc/kubernetes/kubelet.conf

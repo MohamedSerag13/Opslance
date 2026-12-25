@@ -1,4 +1,4 @@
-C="ssh -o ConnectTimeout=5 controlplane" k="kubectl --request-timeout=5s" ns=night-q07 wait=0
+C="ssh -o ConnectTimeout=10 controlplane" k="kubectl --request-timeout=5s" ns=night-q07 wait=0
 now=$($C "cat /etc/kubernetes/manifests/batch-scheduler.yaml /etc/kubernetes/batch-scheduler/config.yaml" 2>/dev/null)
 # each wait makes sense only when the step before it has worked
 [ -n "$now" ] && [ "$now" != "$(cat /root/q07-broken)" ] && wait=60

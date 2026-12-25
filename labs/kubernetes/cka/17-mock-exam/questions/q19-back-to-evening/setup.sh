@@ -22,7 +22,7 @@ spec:
         - {name: EDITION, value: $1}
         - {name: COLUMNS_PER_PAGE, value: "$2"}
 Y
-  retry 30 sh -c "kubectl -n press-q19 get rs -o json | jq -e 'any(.items[]; any(.spec.template.spec.containers[0].env[]; .value == \"$1\") and .spec.template.spec.containers[0].image == \"$3\")'"
+  retry 90 sh -c "kubectl -n press-q19 get rs -o json | jq -e 'any(.items[]; any(.spec.template.spec.containers[0].env[]; .value == \"$1\") and .spec.template.spec.containers[0].image == \"$3\")'" || { echo "no ReplicaSet for $1 with $3" >&2; exit 1; }
 }
 version morning 4 nginx:1.27-alpine
 version evening 6 nginx:1.27-alpine

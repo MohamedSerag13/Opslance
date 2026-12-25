@@ -2,18 +2,10 @@
 
 ```bash
 kubectl -n tickets-q06 set resources deploy/checkout --requests=cpu=50m
-kubectl -n tickets-q06 autoscale deploy/checkout --min=2 --max=4 --cpu=70% --dry-run=client -o yaml > /tmp/hpa.yaml
-cat >> /tmp/hpa.yaml <<'EOF'
-  behavior:
-    scaleDown:
-      stabilizationWindowSeconds: 60
-      policies:
-      - type: Pods
-        value: 1
-        periodSeconds: 30
-EOF
-grep -v '^status' /tmp/hpa.yaml | kubectl apply -f -
-kubectl -n tickets-q06 get hpa checkout
+kubectl -n tickets-q06 autoscale deploy/checkout --min=2 --max=4 --cpu=70%
+kubectl -n tickets-q06 patch hpa checkout --type=merge \
+  -p '{"spec":{"behavior":{"scaleDown":{"stabilizationWindowSeconds":60,"policies":[{"type":"Pods","value":1,"periodSeconds":30}]}}}}'
+kubectl -n tickets-q06 get hpa checkout      # repeat until TARGETS shows a percentage
 ```
 
 ## YAML alternative
