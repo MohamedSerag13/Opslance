@@ -28,7 +28,16 @@ Not yet seen working on the full Compose stack.
 - An exam on a cluster that already had an attempt is refused (409), so practice answers cannot be reused.
 - `fresh_ns` waits for the default ServiceAccount, and lab 14 q14 waits for old Pods to go. Both need a rerun of lab 14.
 
+- Full stack in a browser (isolated Compose project, lab 14). Seen working: login, staged start (122 s), practice mode,
+  a specific reason per failed check, a terminal quiet for 70 s, resize. Not yet seen: solving a question through the UI,
+  finish and review, history after the session is deleted.
+  It found two bugs, both fixed with tests: polling kept the request limit from ever resetting, so Check returned 429
+  after a 3-minute start; and the terminal dropped after 60 s without output.
+- NetworkPolicy had no effect on any cluster since nodes were renamed, because kindnet looks itself up by hostname.
+  The fix is in `labrt.up`, NOT yet proven on a cluster. Lab 12 q10 is its regression test.
+
 ## Paused, waiting for a cluster slot
+The Mac slept from about 01:00 on 2026-12-25 with the lid closed. Cluster results after that are not evidence.
 - Lab 13 Helm: 19 of 20 in one run on a used cluster. q08, q09, q12, q15, q18, q20 changed since then. Not accepted.
 - Lab 17 Mock: 20 written, 0 proven. Its one run was stopped because the machine was overloaded.
 - Lab 12 Troubleshooting: 20 written, being proven.
