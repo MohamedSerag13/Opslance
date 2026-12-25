@@ -72,8 +72,10 @@ ns=books-q20
 helm -n $ns status catalog >/dev/null 2>&1 || {
   cp -r /root/q20/catalog /root/q20/old; rm /root/q20/old/templates/check.yaml
   sed -i 's/1.1.0/1.0.0/' /root/q20/old/Chart.yaml
-  helm -n $ns install catalog /root/q20/old --set page="Catalogue 1.0" --set probe.path=/ >/dev/null
-  retry 60 kubectl -n $ns rollout status deploy/catalog --timeout=1s
+  # defaults of the old chart, not --set: an upgrade without values would reuse them and hide the new defaults
+  printf 'page: Catalogue 1.0\nprobe:\n  path: /\n' > /root/q20/old/values.yaml
+  helm -n $ns install catalog /root/q20/old >/dev/null
+  retry 90 kubectl -n $ns rollout status deploy/catalog --timeout=1s
   helm -n $ns upgrade catalog /root/q20/catalog --timeout 60s >/dev/null 2>&1 || true # fails in the check
   helm -n $ns history catalog -o json | jq -e '.[-1].status == "failed"' >/dev/null
 }
