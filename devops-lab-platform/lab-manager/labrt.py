@@ -124,6 +124,8 @@ def up(session: str, profile: str, stage=lambda text: None, addons=()) -> None:
         for alias, container in nodes.items():
             mem = "1800m" if alias == "controlplane" else "900m"
             run("docker", "update", "--memory", mem, "--memory-swap", mem, "--pids-limit", "4096", container)
+            # kindnet finds its node's Pods by hostname; with kind's container name no NetworkPolicy has any effect
+            run("docker", "exec", container, "hostname", alias)
         _connect(session, nodes)
         if profile != "bare":
             for role, user, home in (("ws", "candidate", "/home/candidate"), ("grader", "root", "/root")):
@@ -131,6 +133,8 @@ def up(session: str, profile: str, stage=lambda text: None, addons=()) -> None:
                     f"mkdir -p {home}/.kube && umask 077 && cat > {home}/.kube/config", input=kubeconfig)
             stage("Waiting for the control plane")
             grade_exec(session, f"retry 60 sh -c '[ $(kubectl get nodes --no-headers | wc -l) = {len(nodes)} ]' && "
+                       "kubectl -n kube-system delete pod -l k8s-app=kindnet --wait >/dev/null && "  # started with the old hostname
+                       "kubectl -n kube-system rollout status ds/kindnet --timeout=90s && "
                        "kubectl wait --for=condition=Ready node --all --timeout=90s && "
                        "kubectl -n kube-system rollout status deploy/coredns --timeout=90s && "
                        "retry 30 kubectl -n default get serviceaccount default", check=True)

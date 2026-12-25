@@ -27,7 +27,8 @@ conntrack sysctls, which a container cannot do. Learners get that file and are t
 
 ## Consequences
 
-- kindnet enforces NetworkPolicy, so no Calico or Cilium: less memory and a faster start.
+- kindnet enforces NetworkPolicy, so no Calico or Cilium: less memory and a faster start. It looks up its own Pods by
+  hostname, so `labrt.up` sets each hostname to the node name and restarts kindnet; without that no policy has any effect.
 - Nodes are privileged and learners are root on them. That is a path to the Docker host. It is
   acceptable on a trusted local machine only. Public signup must refuse to turn on with this runtime.
 - For public use, run each session in its own VM (Firecracker or Kata, or a cloud VM per session)
