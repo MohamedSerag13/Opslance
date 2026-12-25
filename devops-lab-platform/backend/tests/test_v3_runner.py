@@ -39,18 +39,25 @@ def v3_root(tmp_path, monkeypatch):
 
 
 class Cluster:
-    """What the lab-manager does: `solved` is the state of the cluster."""
+    """What the lab-manager does: `solved` is the state of the cluster. While the disruptive q03 is injected
+    and not solved, no other question passes. Actions in `failing` cannot run."""
     def __init__(self):
-        self.solved, self.calls, self.gone = set(), [], False
+        self.solved, self.calls, self.gone, self.injected, self.failing = set(), [], False, False, set()
 
     def __call__(self, runtime_id, lab_id, question_id, action, retry_cap=None):
         if self.gone:
             raise verification_mod.HTTPException(400, "Container not found")
         self.calls.append((action, question_id))
+        if (action, question_id) in self.failing:
+            self.injected = self.injected or action == "setup"  # stopped halfway, but the fault is in
+            raise verification_mod.HTTPException(502, "The lab checker could not run.")
         if action != "verify":
             self.solved.discard(question_id)
+            if question_id == "q03":
+                self.injected = action != "restore"
             return {"ok": True}
-        ok = question_id in self.solved
+        broken = self.injected and "q03" not in self.solved
+        ok = question_id in self.solved and not broken
         return {"passed": ok, "checks": [{"name": "n", "passed": ok, "expected": "2", "actual": "2" if ok else "0",
                                           "message": "" if ok else "look at the pods"}]}
 
@@ -243,6 +250,81 @@ def test_disruptive_question_is_injected_graded_and_restored(learner):
     assert body["questions"][2]["status"] == "passed" and body["score_earned"] == 5
 
 
+def test_finish_repairs_the_cluster_before_it_grades_the_others(learner, db):
+    learner.start()
+    learner.cluster.solved = {"q01", "q02"}
+    learner.do("q01", "check")
+    learner.do("q03", "open")  # "the API server is down", never solved
+    learner.cluster.calls.clear()
+    body = learner.finish()
+    assert [q["status"] for q in body["questions"]] == ["passed", "passed", "failed"]
+    assert body["score_earned"] == 10 and body["passed"] is True
+    assert learner.cluster.calls[:2] == [("verify", "q03"), ("restore", "q03")]
+    assert body["questions"][2]["checks"][0]["message"] == "look at the pods"
+    assert db.get(models.LabSession, uuid.UUID(learner.sid)).open_question is None
+
+
+def test_finish_keeps_the_recorded_results_when_the_repair_fails(learner):
+    learner.start()
+    learner.cluster.solved = {"q01"}
+    learner.do("q01", "check")
+    learner.do("q03", "open")
+    learner.cluster.failing = {("restore", "q03")}
+    body = learner.finish()
+    assert [q["status"] for q in body["questions"]] == ["passed", "unanswered", "failed"]
+    assert body["score_earned"] == 5
+    # the cluster is still broken, and the next attempt knows it: opening another question tries the repair again
+    learner.aid = learner.client.post(f"/api/sessions/{learner.sid}/attempts/{learner.aid}/retry-failed",
+                                      headers=learner.h).json()["id"]
+    learner.cluster.failing.clear()
+    learner.do("q02", "open")
+    assert learner.cluster.calls[-1] == ("restore", "q03")
+
+
+def test_open_goes_on_when_the_previous_question_cannot_be_graded(learner):
+    learner.start()
+    learner.do("q03", "open")
+    learner.cluster.failing = {("verify", "q03")}
+    assert learner.do("q01", "open") == {"ok": True}
+    assert learner.cluster.calls[-1] == ("restore", "q03")
+    learner.cluster.solved = {"q01"}
+    assert learner.do("q01", "check")["passed"] is True
+
+
+def test_open_says_when_the_previous_question_cannot_be_repaired(learner):
+    learner.start()
+    learner.do("q03", "open")
+    learner.do("q03", "check")
+    learner.cluster.solved.add("q03")
+    learner.cluster.failing = {("restore", "q03")}
+    assert "repair" in learner.do("q01", "open", 502)["detail"]
+    assert learner.attempt()["questions"][2]["status"] == "passed"  # its result is saved all the same
+    learner.cluster.failing.clear()
+    learner.do("q01", "open")
+    assert learner.cluster.calls[-2:] == [("restore", "q03"), ("restore", "q03")]  # tried again, not graded again
+
+
+def test_a_half_injected_question_is_taken_out_again(learner):
+    learner.start()
+    learner.cluster.failing = {("setup", "q03")}
+    learner.do("q03", "open", 502)
+    assert learner.cluster.calls[-2:] == [("setup", "q03"), ("restore", "q03")]
+    learner.do("q03", "check", 409)  # not open: a healthy cluster would look solved
+    learner.cluster.solved = {"q01"}
+    assert learner.do("q01", "check")["passed"] is True
+
+
+@pytest.mark.parametrize("action", ["open", "reset"])
+def test_open_and_reset_count_as_activity(learner, db, action):
+    learner.start()
+    s = db.get(models.LabSession, uuid.UUID(learner.sid))
+    s.last_activity_at = utcnow() - timedelta(minutes=19)
+    db.commit()
+    learner.do("q01", action)
+    db.refresh(s)
+    assert utcnow() - s.last_activity_at.replace(tzinfo=None) < timedelta(minutes=1)
+
+
 def test_reset_touches_only_its_question(learner):
     learner.start()
     learner.cluster.solved = {"q01", "q02"}
@@ -258,7 +340,8 @@ def test_classic_grading_is_refused_for_v3(learner):
 
 
 def test_v3_actions_do_not_exist_for_v2(client, db, make_student, make_lab):
-    st, lab = make_student(), make_lab(lab_id="module-13-lab-04-fingerprint-audit")
+    # paid: once the real catalog is synced (test_v3_defects.py) this lab is in module 13
+    st, lab = make_student(subscription_tier="pro"), make_lab(lab_id="module-13-lab-04-fingerprint-audit")
     h = login_headers(st.email, "Passw0rd!")
     sid = client.post("/api/sessions/", json={"lab_id": lab.id}, headers=h).json()["session_id"]
     force_running(db, sid)
