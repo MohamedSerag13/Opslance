@@ -1,105 +1,80 @@
 # Opslance v3 progress
 
-Phase: 2 (platform and reference lab). Updated 2026-12-25. Proven and accepted: 20 of 340 questions (lab 14).
+Updated 2026-12-25, 12:20. Phase 2 is done with lab 14; phases 3 (labs) and 4 (player, lessons, plan) run in parallel.
+Proven and accepted: 20 of 340 questions, 0 of 137 lessons.
 
-## Baseline (commit 755f507)
-- `lab.yaml`: 72 of 72 valid. Frontend builds. Worker tests 3 of 3.
-- Backend 130 passed, 4 failed; vitest 0 of 24. Both were test setups that depend on the machine (a running
-  Docker daemon; Node 26 without `localStorage`), not product bugs. Fixed: 8 of 8 in that file, vitest 24 of 24.
-- `npm run lint` failed: eslint was not installed. Fixed with the workspace UI.
+## Labs
+| Lab | State |
+|---|---|
+| 14 Kustomize | Accepted. 20 of 20 on a clean cluster (220 s, 2026-12-25), and the whole learner journey passes in Chrome |
+| 13 Helm | Agent is proving it on a cluster. 19 of 20 claimed before, six questions edited since |
+| 17 Mock exam | Agent is proving it on a cluster. 20 written, 0 proven |
+| 12 Troubleshooting | Branch `worktree-agent-aec40569e4f94d6e7`. q01 to q11 claimed in partial runs, q12 to q20 not proven. Waits for the cluster |
+| 15 Other Topics | Agent is writing it |
+| 11, 10, 16, then 01 to 09 | Not started. 10 and 11 need the `bare` profile, 06 needs `upgrade` |
 
-## Section 3 defects
-Fixed on `v3` with tests, merged as `adc7651`; the orchestrator reran 188 backend and 17 worker tests, 0 failures.
-Only partly seen on the full Compose stack, see the browser run below.
+For lab 12: `heal.sh`, used by all of q12 to q20, has never completed a verified run and once exited 1 after 90 s without a
+message, so look there first. On merge remove the block from `# shortcut: kindnet` to `9>/root/kindnet.lock` in the
+`setup.sh` of q10 and q11 and rerun both. It needs two full clean runs.
 
 ## Done
-- ADR-001 runtime, schema v3, `labctl`, API contract. Lab 14 q01 proven on a real v1.37 cluster.
-- Profiles proven: `single` 48 s through labctl; `multi` 42 s and `bare` init plus join by hand.
+- ADR-001 runtime, schema v3, `labctl`, API contract. Section 3 defects of the brief fixed with tests (`adc7651`).
+- Lab workspace UI. Weekly labs: jq 1.6 gave points with no cluster at all; fixed in all 8 `check_lib.sh`, so weekly
+  scores from before are too high.
+- Lab 14 in a real browser against the full Compose stack: login, start (55 to 79 s), a failed check with its reason, solve,
+  check, finish, review, history after the session is deleted, no 5xx. The journey is `frontend/e2e/live.mjs`; its first
+  version could not fail on "1 of 20 passed" because it matched the heading, so that assertion was made strict and rerun.
+- NetworkPolicy works: hostnames now match node names. Seen with real traffic on a clean `multi` cluster: default deny,
+  allow by label, egress, on one node and across nodes (`bf1cbcd`).
+- Add-ons `gateway` and `metrics-server` on `multi`, 101 s start.
+- Contracts for lessons (`LESSONS.md`, 137 lessons listed), course player, study plan and playground (`API.md`, phase 4).
+- `labctl lessons` runs the worked examples of lessons on a cluster; `labctl validate` checks lesson files. Neither has
+  met a real lesson yet. `prove()` now removes the last fault of a disruptive question; not yet run on one.
 
-- Lab workspace UI merged: tsc, eslint and build clean, vitest 51 of 51, Playwright workspace 5 of 5, all against
-  a mocked API. The run against the real backend is below.
-- Lab 14 Kustomize: 20 of 20 proven by the author and again by the orchestrator on a clean cluster (243 s).
-  Accepted as the reference.
-- CI moved to the git root. Never run on GitHub, because nothing has been pushed.
-
-- Weekly CKA labs scored points with no cluster at all (week 1: 25 of 34, week 2: 11 of 12, week 8: 11 of 18).
-  Cause: jq 1.6 returns 0 for `jq -e` on empty input. Fixed in all 8 `check_lib.sh`; the count fell to 2 checks,
-  both since corrected but not recounted. Weekly scores from before this fix are too high.
-- An exam on a cluster that already had an attempt is refused (409), so practice answers cannot be reused.
-- `fresh_ns` waits for the default ServiceAccount, and lab 14 q14 waits for old Pods to go. Both need a rerun of lab 14.
-
-- Full stack in a browser (isolated Compose project, lab 14). Seen working: login, staged start (122 s), practice mode,
-  a specific reason per failed check, a terminal quiet for 70 s, resize. Not yet seen: solving a question through the UI,
-  finish and review, history after the session is deleted.
-  It found two bugs, both fixed with tests: polling kept the request limit from ever resetting, so Check returned 429
-  after a 3-minute start; and the terminal dropped after 60 s without output.
-- NetworkPolicy had no effect on any cluster since nodes were renamed, because kindnet looks itself up by hostname.
-  The fix is in `labrt.up`, NOT yet proven on a cluster. Lab 12 q10 is its regression test.
-
-## In flight, stopped on 2026-12-25 at 11:50
-Nothing is running except the test stack below: no lab cluster, no agent, no queued `labctl`.
-The Mac slept from about 01:00 with the lid closed. Cluster results after that are not evidence.
-
-**Uncommitted in the main checkout (staged):** the NetworkPolicy fix in `lab-manager/labrt.py` and its note in ADR-001.
-18 of 18 worker tests pass. No cluster has started with it yet, so it is not committed. The image of the test stack
-does not contain it.
-
-**Lab branches, all clean, not merged, not pushed.** Worktrees are in `.claude/worktrees/agent-<id>`, branches are
-`worktree-agent-<id>`. Every count is the author's claim; none was rerun by the orchestrator.
-
-| Lab | Agent id, commit | State | Left to do |
-|---|---|---|---|
-| 12 Troubleshooting | `aec40569e4f94d6e7`, `f3b7478` | q01 to q11 proven in partial runs on a reused cluster; setup or reset of q01 to q07 edited since. q12 to q20 not proven | `heal.sh`, used by all of q12 to q20, has never completed a verified run and once exited 1 after 90 s without a message: look there first. Then two full clean runs |
-| 13 Helm | `a2028372869e75979`, `bbaef4e` | 19 of 20 in one run on a used cluster; q20 failed | q08, q09, q12, q15, q18, q20 changed since: prove again. Finish second approaches and `solution.md` commands. Full clean run |
-| 17 Mock exam | `a08d44c4a4115a1e8`, `f00db27` | 0 of 20 proven; its one run was stopped, machine overloaded | Prove with 1 or 2 jobs, set up all 20 on one cluster, then two full clean runs |
-
-- No partial run saves `wrong_answer_failed_on`, so nobody has checked that wrong answers in 12, 13 and 17 fail for the
-  intended reason.
-- When lab 12 is merged: remove the block from `# shortcut: kindnet` to `9>/root/kindnet.lock` in the `setup.sh` of q10
-  and q11, then rerun both. They prove the NetworkPolicy fix.
-- Worktree `agent-a6bb57f3a25016139` (backend) is merged and can be removed.
-
-**Shared fixes suggested by the authors, not made**
-- `labctl` leaves the last fault of a disruptive question in the cluster. `prove()` needs a final `labrt.restore`.
-- `drop_ns` gives up after 60 s, which is too short on a loaded machine.
-
-**Test stack, still up:** Compose project `opslance-v3test`, http://127.0.0.1:8088, throwaway credentials and its own
-volumes. It uses only the repo's compose file plus an override in the session scratchpad
-(`/private/tmp/claude-501/s/971526595521/scratchpad`: `stack/`, and the browser journey `live/live.mjs`). A reboot can
-clear that folder. The journey is not in the repo.
-Its last run failed only because the Mac slept. The run before it stopped at the page refresh because the test waited
-1.5 s; six reconnects measured 0.5 to 1.3 s, and the test now allows 10 s.
+## In flight (agents, each in its own worktree under `.claude/worktrees`)
+Lab 13, lab 17, lab 15, lessons for sections 14, 13, 12 and 15, backend of phase 4, course player UI,
+Today view with plan, playground and history UI, security review (`docs/v3/reviews/`).
+An agent's report is a claim: the orchestrator reruns the proof before merging.
 
 **Next, in order**
-1. Finish the lab 14 browser journey: solve a question, finish, review, history after the session is deleted.
-2. Start a `multi` cluster with the staged fix, see a policy block traffic, commit it.
-3. Rerun all 20 questions of lab 14 on a clean cluster (`fresh_ns` and q14 changed), commit the report.
-4. Labs 13, 12 and 17, one cluster at a time. Then 11, 10, 15, 16, then 01 to 09.
+1. Merge labs 13 and 17 after a clean rerun, then prove lab 12, then 11, 10, 15, 16, then 01 to 09.
+2. Merge the backend of phase 4, then both UI branches, then run the browser journey again on the full stack.
+3. `bare` and `upgrade` profiles, code review of the whole v3 diff, review of each lab by someone who did not write it.
+4. Hide the weekly labs as legacy when their sections are replaced. Phase 5: reviews, observability, runbooks, docs, CI.
 
-**Waiting for the user:** may the two older `oci-admin` images (`3362157310`, `1305655835`) be deleted to free disk?
+## How to run things
+- Your app: `cd devops-lab-platform && docker compose up -d --build`, then http://localhost. A clean clone first needs
+  `labs/kubernetes/runtime/build.sh` once, so the "one documented command" of the brief is not met yet.
+- Isolated test stack: see the header of `docker-compose.test.yml`.
+- `labctl` needs kind (`KIND_BIN`) and Python with PyYAML. A virtual environment with `backend/requirements*.txt` runs
+  labctl and all backend and worker tests. This session keeps both in `/private/tmp`; after a reboot, create them again.
 
 ## Open
-- `POST /sessions` does not check that the lab is visible to the learner's group, only the page does. Fix in the
-  security pass, before weekly labs are hidden as legacy.
+- `POST /sessions` does not check that the lab is visible to the learner's group. Being fixed with phase 4.
+- Finishing an attempt grades all questions while the last fault is still injected, so a broken cluster fails the others.
+  Found by reading `_grade_v3`; being fixed with phase 4.
 - Learners are root in Linux and weekly containers, so they can watch or fake those checks. v3 labs are not affected.
 - The weekly and Linux labs other than their checkers have not been run on this branch.
+- "Link to an exposed app" from the brief is not in the contract: serving a learner's app from the platform's own origin
+  would let it read the login token. It needs a separate origin first. Learners use `curl` in the terminal.
 - Leftovers of the deleted Node backend: `backend/package.json`, `backend/test.js`. Also unreferenced:
   `backend/test_schema.py`, `backend/scripts/fix_alembic.py`. Not in the brief's list, so not deleted.
 - Outdated: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/AUTHORING_LABS.md`, README.
-- CI has no Playwright smoke and no dependency or image scans.
-- Phases 4 (course player, lessons, study plan) and 5 (reviews, observability, runbooks) have not started.
-- UI: no list of past attempts, no resolve button on mistakes, older pages not fully checked for contrast.
-- `upgrade` profile is not built. `bare` has not run through labctl and still needs its kubelet and kubeadm settings.
-- Add-ons `gateway` (Traefik v3.8.3, Gateway API v1.7.0) and `metrics-server` proven on `multi` with real traffic, 101 s start.
+- CI has never run on GitHub, because nothing is pushed. It has no Playwright smoke and no dependency or image scans.
+- Worktree `agent-a6bb57f3a25016139` (backend) is merged and can be removed.
 
 ## Decisions
 - Kubernetes v1.37, checked on the Linux Foundation page and FAQ on 2026-12-24.
-- kindnet as the CNI: it enforced a default-deny policy in the spike.
-- Helm v4.3.3 is pinned as the current release. The exam's Helm version was not found.
+- kindnet as the CNI: it enforces NetworkPolicy. Helm v4.3.3 is the current release; the exam's version was not found.
 - Hands-on questions only; the optional multiple-choice type is not built.
-- `.claude/agents` was absent until 2026-12-25, so general-purpose agents got the same briefs. It is there now, untracked.
+- Lessons are open on every plan; only labs follow the plan and group rules.
+- The study plan covers Dec 8 to 31 because the learner's own plan does; earlier days are closed with "mark as done".
+- Lessons are written by the Technical Writer, not the Senior Developer: it is writing for learners, and `labctl lessons`
+  proves the commands.
+- Cluster slots: at most one single-node and one 3-node lab cluster at a time, and only one in total while the learner's
+  own app is up.
+- No Docker image, volume or container that this work did not create is deleted, so the old `oci-admin` images stay.
 
 ## Limits of this machine
-Docker has 4 GB of RAM and the disk has about 10 GB free. Two clusters at most, and watch the disk.
-Two 3-node clusters plus the app pushed the load to about 70 and timings became meaningless. While the app stack is up,
-run one 3-node cluster at a time.
+Docker has 4 GB of RAM and the disk has about 9 GB free. Two 3-node clusters plus the app pushed the load to about 70 and
+timings became meaningless.
