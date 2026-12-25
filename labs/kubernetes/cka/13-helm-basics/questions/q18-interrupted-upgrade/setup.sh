@@ -48,10 +48,10 @@ rm -rf /root/q18; snapshot q18
 ns=transit-q18 c=/root/q18/gates
 helm -n $ns status gates >/dev/null 2>&1 || {
   helm -n $ns install gates $c --set text="Platform 9 closes at 22:00" >/dev/null
-  retry 60 kubectl -n $ns rollout status deploy/gates --timeout=1s
+  retry 90 kubectl -n $ns rollout status deploy/gates --timeout=1s
   # a real interruption: kill Helm while it waits for the new Pod
   helm -n $ns upgrade gates $c --set text="Platform 9 closes at 23:30" --set tag=1.28-alpin --wait >/dev/null 2>&1 & h=$!
-  retry 60 sh -c "kubectl -n $ns get deploy gates -o jsonpath='{.spec.template.spec.containers[0].image}' | grep -q alpin\$"
+  retry 90 sh -c "kubectl -n $ns get deploy gates -o jsonpath='{.spec.template.spec.containers[0].image}' | grep -q alpin\$"
   kill -9 $h; wait $h 2>/dev/null || true
   helm -n $ns history gates -o json | jq -e '.[-1].status == "pending-upgrade"' >/dev/null
 }
