@@ -1,7 +1,7 @@
 C="ssh -o ConnectTimeout=5 controlplane" good=/root/q07-controlplane.tar
 # keep one copy of the originals, taken only while the default scheduler is healthy
-if [ ! -s $good ] && kubectl -n kube-system wait --for=condition=Ready pod/kube-scheduler-controlplane --timeout=30s >/dev/null; then
-  $C "tar -C / -cf - etc/kubernetes/scheduler.conf \$(cd / && ls etc/kubernetes/manifests/{etcd,kube-apiserver,kube-controller-manager,kube-scheduler}.yaml)" > $good.tmp
+if [ ! -s $good ] && kubectl -n kube-system wait --for=condition=Ready pod/kube-scheduler-controlplane --timeout=90s >/dev/null; then
+  $C "tar -C / -cf - etc/kubernetes var/lib/kubelet/config.yaml" > $good.tmp
   mv $good.tmp $good
 fi
 img=$(tar -xOf $good etc/kubernetes/manifests/kube-scheduler.yaml | awk '$1 == "image:" {print $2}')

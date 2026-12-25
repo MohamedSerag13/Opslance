@@ -7,11 +7,11 @@ can() { kubectl auth can-i "$@" --as $sa -n $ns 2>/dev/null || true; }
 check "Permissions that the operator needs" "yes yes yes yes" "$(can get waterplans.water.example.com) $(can list waterplans.water.example.com) $(can create configmaps) $(can update configmaps)" "Read the log of the operator, and compare the Role with the task."
 check "Permissions that it must not have" "no no no no no" "$(can delete waterplans.water.example.com) $(can delete configmaps) $(can get configmaps) $(can get secrets) $(kubectl auth can-i create configmaps --as $sa -n default 2>/dev/null || true)" "The ServiceAccount has more rights than the task allows, or has them in more namespaces."
 check "WaterPlan north-slope" "north 25" "$(jp $ns waterplans.water.example.com/north-slope '{.spec.zone} {.spec.minutes}')" "Look at the WaterPlans in $ns."
-if kubectl -n $ns get deploy irrigator >/dev/null 2>&1 && [ -n "$(jp $ns waterplans.water.example.com/north-slope '{.metadata.name}')" ]; then retry 20 kubectl -n $ns get cm valve-north-slope; fi
+if kubectl -n $ns get deploy irrigator >/dev/null 2>&1 && [ -n "$(jp $ns waterplans.water.example.com/north-slope '{.metadata.name}')" ]; then retry 90 kubectl -n $ns rollout status deploy/irrigator --timeout=1s; retry 20 kubectl -n $ns get cm valve-north-slope; fi
 check "ConfigMap valve-north-slope" "open north for 25 minutes" "$(jp $ns cm/valve-north-slope '{.data.command}')" "Does the operator run, and what does its log say?"
 # a plan that only the grader knows: a ConfigMap written by hand does not help here
 t=check-$RANDOM
-if kubectl -n $ns get deploy irrigator >/dev/null 2>&1 && plan $t east 15 | kubectl create -f - >/dev/null 2>&1; then retry 12 kubectl -n $ns get cm valve-$t; fi
+if kubectl -n $ns get deploy irrigator >/dev/null 2>&1 && plan $t east 15 | kubectl create -f - >/dev/null 2>&1; then retry 20 kubectl -n $ns get cm valve-$t; fi
 check "The operator reacts to a new WaterPlan" "open east for 15 minutes" "$(jp $ns cm/valve-$t '{.data.command}')" "Does the operator run, and what does its log say?"
 kubectl -n $ns delete waterplans.water.example.com $t --ignore-not-found >/dev/null 2>&1; sleep 0.5
 kubectl -n $ns delete cm valve-$t --ignore-not-found >/dev/null 2>&1

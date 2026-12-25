@@ -24,3 +24,4 @@ spec:
         - -c
         - mkdir -p /var/log/probe; while :; do echo "reading $(date +%s)" >> /var/log/probe/out.log; sleep 2; done
 Y
+rm -rf /root/q15; snapshot q15

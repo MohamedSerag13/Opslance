@@ -16,6 +16,7 @@ spec:
     defaultRequest: {memory: 16Mi}
 Y
 retry 15 sh -c 'kubectl -n studio-q04 get quota studio-budget -o jsonpath={.status.hard} | grep -q memory'
+# Recreate: in a rolling update the old Pods keep their share of the quota, and even a correct limit can get stuck
 kubectl apply -f - >/dev/null <<'Y'
 apiVersion: apps/v1
 kind: Deployment
@@ -24,6 +25,7 @@ metadata:
   namespace: studio-q04
 spec:
   replicas: 4
+  strategy: {type: Recreate}
   selector:
     matchLabels: {app: render}
   template:

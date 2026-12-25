@@ -9,11 +9,11 @@ rev=$(etcdutl snapshot status $t/snap.db -w json 2>/dev/null | jq -r .revision)
 # start a throwaway etcd on a copy of the restored directory and ask it for the marker
 got=$($C "bash -s" 2>/dev/null <<S
 [ -d /var/lib/etcd-atlas-q11/member ] || exit 0
-bin=/proc/\$(pgrep -xo etcd)/root/usr/local/bin d=\$(mktemp -d) url=http://127.0.0.1:23790
+bin=/proc/\$(pgrep -xo etcd)/root/usr/local/bin d=\$(mktemp -d -p /var/tmp) url=http://127.0.0.1:23790
 cp -r /var/lib/etcd-atlas-q11 \$d/data
 \$bin/etcd --data-dir \$d/data --force-new-cluster --listen-client-urls \$url --advertise-client-urls \$url --listen-peer-urls http://127.0.0.1:23800 >/dev/null 2>&1 &
 p=\$!
-for _ in \$(seq 20); do \$bin/etcdctl --endpoints \$url endpoint health >/dev/null 2>&1 && break; sleep 0.5; done
+for _ in \$(seq 60); do \$bin/etcdctl --endpoints \$url endpoint health >/dev/null 2>&1 && break; sleep 0.5; done
 \$bin/etcdctl --endpoints \$url get $key -w json
 kill \$p; wait \$p; rm -rf "\$d"
 S

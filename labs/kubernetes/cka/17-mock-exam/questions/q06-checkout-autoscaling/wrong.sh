@@ -15,4 +15,4 @@ spec:
       stabilizationWindowSeconds: 60
       policies: [{type: Pods, value: 1, periodSeconds: 30}]
 Y
-sleep 20
+kubectl -n tickets-q06 wait --for=condition=ScalingActive=false hpa/checkout --timeout=60s

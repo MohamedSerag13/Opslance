@@ -21,10 +21,10 @@ resources:
 
 The Deployment has no limit, so the LimitRange adds `256Mi` to each container. The quota allows `640Mi` of limits in
 total, which is enough for two Pods. The API server rejects the other Pods, and the ReplicaSet records that as an event.
-With `96Mi` each, four Pods and the extra Pod of the rollout fit.
+Any limit from `64Mi` to `160Mi` fits four times.
 
 ## Common mistakes
 
 - Looking only at Pods. The rejected ones do not exist.
 - Lowering the request. This quota counts limits.
-- Using `160Mi`. Four Pods would fit exactly, but the rollout needs space for old and new Pods at the same time.
+- Setting a limit above `160Mi`. Four times the limit must fit into `640Mi`.

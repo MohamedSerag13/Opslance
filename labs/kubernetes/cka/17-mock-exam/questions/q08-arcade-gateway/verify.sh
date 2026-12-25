@@ -3,7 +3,7 @@ get() { curl -s --max-time 3 -H "Host: play.q08.example" "$@" http://controlplan
 export -f get
 gw=$(kubectl -n $ns get gateway arcade -o json 2>/dev/null)
 check "Gateway" "traefik HTTP 80" "$(jq -r '"\(.spec.gatewayClassName) " + ([.spec.listeners[] | "\(.protocol) \(.port)"] | join(", "))' <<<"$gw")" "Look at the class and the listener of the Gateway."
-if kubectl -n $ns get httproute arcade >/dev/null 2>&1; then retry 15 bash -c 'get | grep -qE "stable|next"'; retry 8 bash -c 'get -H "X-Tester: yes" | grep -q preview'; fi
+if kubectl -n $ns get httproute arcade >/dev/null 2>&1; then retry 30 bash -c 'get | grep -qE "stable|next"'; retry 15 bash -c 'get -H "X-Tester: yes" | grep -q preview'; fi
 check "Gateway is programmed" "True" "$(kubectl -n $ns get gateway arcade -o json 2>/dev/null | jq -r '.status.conditions[]? | select(.type == "Programmed").status')" "Read the conditions of the Gateway."
 tester=$(for _ in 1 2 3 4; do get -H "X-Tester: yes" || echo none; done | sort -u | xargs)
 check "Answers for testers" "preview" "$tester" "Read the conditions of the HTTPRoute. May it use a Service in another namespace?"

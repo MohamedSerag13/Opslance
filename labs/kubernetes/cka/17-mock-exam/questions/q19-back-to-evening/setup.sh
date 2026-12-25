@@ -8,6 +8,7 @@ metadata:
   namespace: press-q19
 spec:
   replicas: 3
+  strategy: {rollingUpdate: {maxUnavailable: 2, maxSurge: 2}}
   selector:
     matchLabels: {app: gazette}
   template:

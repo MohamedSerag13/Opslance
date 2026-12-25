@@ -1,7 +1,22 @@
 C="ssh -o ConnectTimeout=5 controlplane" good=/root/q11-controlplane.tar
-if [ -s $good ] && ! $C "tar -C / -df -" < $good >/dev/null 2>&1; then $C "tar -C / -xf -" < $good; fi
-# never delete the restored directory while an etcd still uses it
-retry 120 $C "tr '\0' '\n' < /proc/\$(pgrep -xo etcd)/cmdline | grep -qx -- --data-dir=/var/lib/etcd"
-retry 120 kubectl --request-timeout=5s get --raw /readyz
-$C "rm -rf /var/lib/etcd-atlas-q11 /var/backups/atlas-q11.db"
+running() { # the real etcd serves its original directory, with the objects of this cluster in it
+  $C "tr '\0' '\n' < /proc/\$(pgrep -xo etcd)/cmdline | grep -qx -- --data-dir=/var/lib/etcd" &&
+    [ "$(kubectl --request-timeout=5s get ns kube-system -o jsonpath='{.metadata.uid}')" = "$(cat /root/q11/cluster)" ]
+}
+# a copy that the learner left among the manifests runs as well
+$C "cd /etc/kubernetes && ls -d manifests/* manifests/.[!.]* 2>/dev/null | grep -vxE 'manifests/(etcd|kube-(apiserver|controller-manager|scheduler)).yaml' | xargs -rd '\n' rm -rf"
+# put the originals back only where the learner changed them
+if [ -s $good ] && ! $C "tar -C / -df -" < $good >/dev/null 2>&1; then $C "tar -C / -xf - && systemctl restart kubelet" < $good; fi
+$C "systemctl unmask -q containerd kubelet; systemctl enable -q --now containerd kubelet"
+if ! retry 90 running; then
+  # the data is gone: rebuild it from the grader's own snapshot, with a higher revision so that no client trusts its cache
+  $C "mkdir -p /root/q11 && mv /etc/kubernetes/manifests/{etcd,kube-apiserver}.yaml /root/q11/"
+  retry 60 $C "! pgrep -x etcd"
+  rm -rf /root/q11/data; etcdutl snapshot restore /root/q11/etcd.db --data-dir /root/q11/data --bump-revision 1000000 --mark-compacted >/dev/null 2>&1
+  tar -C /root/q11/data -cf - . | $C "rm -rf /var/lib/etcd && mkdir -m 700 /var/lib/etcd && tar -C /var/lib/etcd -xf - && mv /root/q11/*.yaml /etc/kubernetes/manifests/"
+  retry 90 running
+fi
+retry 90 kubectl --request-timeout=5s get --raw /readyz
+# last, because an etcd may have used the restored directory until now
+$C "rm -rf /var/lib/etcd-atlas-q11 /var/backups/atlas-q11.db /root/q11"
 drop_ns atlas-q11
