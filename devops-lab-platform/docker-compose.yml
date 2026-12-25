@@ -15,6 +15,7 @@ services:
   # secrets (the entrypoint skips its wait/sync extras unless DB_WAIT=1).
   # If this fails, `docker compose logs db-init` shows exactly which step and why.
   db-init:
+    image: ${COMPOSE_PROJECT_NAME:-opslance}-backend   # shared by db-init and backend
     build:
       context: ./backend
     command:
@@ -66,6 +67,7 @@ services:
     # Served internally to nginx
 
   backend:
+    image: ${COMPOSE_PROJECT_NAME:-opslance}-backend   # shared by db-init and backend
     build:
       context: ./backend
     # No published port: the backend is reachable only through nginx (:80),
@@ -130,6 +132,8 @@ services:
       # lab containers (resolved by the host Docker daemon). Leave empty to
       # auto-detect it from this container's mount table (worker.py).
       - LABS_HOST_PATH=${LABS_HOST_PATH:-}
+      # CKA lab clusters on this host at once (each needs about 1-2 GB of RAM)
+      - LAB_MAX_CLUSTERS=${LAB_MAX_CLUSTERS:-2}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${LABS_HOST_PATH:-../labs}:/labs-repo:ro

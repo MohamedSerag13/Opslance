@@ -17,7 +17,7 @@ chk_07() { task 10 "Second virtual host api.example.com routes to web-b-svc (cur
 
 chk_08() { task 10 "TLS ingress: secret app-tls serves https for app.example.com (curl -k)" 'kubectl -n apps get secret app-tls -o json | jq -e ".type == \"kubernetes.io/tls\"" && NP=$(kubectl -n ingress-nginx get svc ingress-nginx-controller -o jsonpath="{.spec.ports[?(@.port==443)].nodePort}") && curl -sk -H "Host: app.example.com" "https://k3s-server:${NP}/" | grep -qi nginx'; }
 
-chk_09() { task 10 "NetworkPolicy default-deny in secure: client CANNOT reach protected (live traffic)" '! kubectl -n secure exec deploy/client -- wget -qO- -T 3 http://protected'; }
+chk_09() { task 10 "NetworkPolicy default-deny in secure: client CANNOT reach protected (live traffic)" 'kubectl -n secure exec deploy/client -- true && ! kubectl -n secure exec deploy/client -- wget -qO- -T 3 http://protected'; }
 
 chk_10() { task 10 "Allow rule: client2 (label access=allowed) CAN reach protected" 'kubectl -n secure exec deploy/client2 -- wget -qO- -T 3 http://protected | grep -qi nginx'; }
 

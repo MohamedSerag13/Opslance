@@ -55,7 +55,7 @@ chk_26() { task 10 "Job seed-job exists in stage" 'kubectl -n stage get job seed
 
 chk_27() { task 10 "CronJob report-cron in stage runs every 5 minutes" 'kubectl -n stage get cronjob report-cron -o json | jq -e ".spec.schedule == \"*/5 * * * *\""'; }
 
-chk_28() { task 10 "Seeded pod doomed (default ns) is deleted" '! kubectl get pod doomed -o name'; }
+chk_28() { task 10 "Seeded pod doomed (default ns) is deleted" 'kubectl get ns default -o name && ! kubectl get pod doomed -o name'; }
 
 chk_29() { task 10 "/root/pod.yaml is a Pod manifest using an nginx image" 'kubectl apply --dry-run=client -f /root/pod.yaml -o name 2>/dev/null | grep -q "^pod/" && grep -qiE "image:[[:space:]]*nginx" /root/pod.yaml''grep -q "^kind: Pod" /root/pod.yaml && grep -q "nginx" /root/pod.yaml'; }
 

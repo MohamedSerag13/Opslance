@@ -5,6 +5,7 @@ import models
 from dependencies import get_current_student, rate_limit_student
 
 router = APIRouter()
+NO_GROUP = "Your account is not in a group yet, so no labs are open to you. Ask your administrator to add you."
 
 @router.get("")
 def get_student_labs(db: Session = Depends(get_db), student=Depends(rate_limit_student)):
@@ -37,7 +38,7 @@ def get_student_labs(db: Session = Depends(get_db), student=Depends(rate_limit_s
 
 @router.get("/{lab_id}")
 def get_lab_detail(lab_id: str, db: Session = Depends(get_db), student=Depends(rate_limit_student)):
-    if not student.group_id: raise HTTPException(403)
+    if not student.group_id: raise HTTPException(403, NO_GROUP)
     gl = db.query(models.GroupLab).filter_by(group_id=student.group_id, lab_id=lab_id, is_visible=True).first()
     if not gl: raise HTTPException(404, "Lab not visible")
     
@@ -80,7 +81,7 @@ def get_lab_detail(lab_id: str, db: Session = Depends(get_db), student=Depends(r
 
 @router.get("/{lab_id}/solution")
 def get_lab_solution(lab_id: str, db: Session = Depends(get_db), student=Depends(rate_limit_student)):
-    if not student.group_id: raise HTTPException(403)
+    if not student.group_id: raise HTTPException(403, NO_GROUP)
     gl = db.query(models.GroupLab).filter_by(group_id=student.group_id, lab_id=lab_id, is_visible=True).first()
     if not gl: raise HTTPException(404, "Lab not visible")
     

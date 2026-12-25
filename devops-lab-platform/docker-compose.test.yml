@@ -1,0 +1,8 @@
+# Isolated test stack on http://127.0.0.1:8088: its own project name, volumes and throwaway login.
+#   cd devops-lab-platform && export ADMIN_EMAIL=admin@opslance.local ADMIN_PASSWORD=<any test password>
+#   docker compose -p opslance-v3test --env-file /dev/null -f docker-compose.yml -f docker-compose.test.yml up -d --build
+#   (cd frontend && node e2e/live.mjs)
+# `--env-file /dev/null` keeps the real .env out of it. Stop it with the same command and `stop`.
+services:
+  nginx:
+    ports: !override ["127.0.0.1:8088:80"]

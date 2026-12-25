@@ -101,7 +101,7 @@ def test_per_question_check_uses_single_task_dispatch(v2_setup, client, monkeypa
     aid = attempt["id"]
     commands = []
 
-    def dispatched_checker(container_name, command):
+    def dispatched_checker(container_name, command, **kw):
         commands.append(command)
         if command == "bash /check.sh 3":
             return 0, "  FAIL [    0] check 3 failed"
@@ -228,7 +228,7 @@ def test_finish_with_container_gone_grades_from_states(v2_setup, client, monkeyp
                         fake_checker(lab_pass_output(4, pass_idx=[0])))
     client.post(f"/api/sessions/{sid}/attempts/{aid}/questions/check_1/check", headers=h)
 
-    def _gone(container_name, command):
+    def _gone(container_name, command, **kw):
         raise verification_mod.HTTPException(400, "Container not found — it may have expired")
     monkeypatch.setattr(verification_mod, "exec_in_container", _gone)
     r = client.post(f"/api/sessions/{sid}/attempts/{aid}/finish", headers=h)

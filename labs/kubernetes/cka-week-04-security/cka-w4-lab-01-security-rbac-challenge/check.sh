@@ -9,7 +9,7 @@ chk_03() { task 10 "RoleBinding pods-reader-binding binds pods-reader to SA dev:
 
 chk_04() { task 10 "auth can-i: the SA CAN list pods in dev" 'kubectl -n dev auth can-i list pods --as=system:serviceaccount:dev:dev-sa | grep -qx yes'; }
 
-chk_05() { task 10 "auth can-i: the SA CANNOT delete pods in dev (least privilege)" 'kubectl -n dev auth can-i delete pods --as=system:serviceaccount:dev:dev-sa | grep -qx no'; }
+chk_05() { task 10 "auth can-i: the SA CANNOT delete pods in dev (least privilege)" 'kubectl -n dev auth can-i list pods --as=system:serviceaccount:dev:dev-sa | grep -qx yes && kubectl -n dev auth can-i delete pods --as=system:serviceaccount:dev:dev-sa | grep -qx no'; }
 
 chk_06() { task 10 "ClusterRole node-reader allows get,list,watch on nodes" 'kubectl get clusterrole node-reader -o json | jq -e "[.rules[] | select((.resources // []) | index(\"nodes\")) | .verbs[]] as $v | ([\"get\",\"list\",\"watch\"] - $v) | length == 0"'; }
 

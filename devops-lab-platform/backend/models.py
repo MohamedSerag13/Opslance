@@ -131,7 +131,11 @@ class LabSession(Base):
     status = Column(String, default="running")
     container_name = Column(String, nullable=True)
     host_port = Column(Integer, nullable=True)
-    
+    runtime_id = Column(String, nullable=True)      # "s-<session id hex>": names every Docker object of the session
+    stage = Column(String, nullable=True)           # queued | creating_nodes | control_plane | preparing_questions | ready | failed
+    error = Column(Text, nullable=True)             # shown to the learner
+    open_question = Column(String, nullable=True)   # v3: the disruptive question injected right now
+
     # Idle Cleanup Fields
     last_activity_at = Column(DateTime(timezone=True), server_default=func.now())
     auto_stopped = Column(Boolean, default=False)
@@ -182,17 +186,18 @@ class CommandHistory(Base):
 
 
 class ExamAttempt(Base):
-    """A question-by-question run of one lab session (runner, schema v2).
+    """A question-by-question run of one lab session (runner, schema v2 and v3).
+    It outlives the session: session_id becomes NULL when the session is deleted.
 
     mode: practice (hints, no timer) | exam (server-side timer, no hints)
-    status: active | completed
+    status: active | completed | abandoned (the session was deleted before finish)
     question_ids: JSON list — the participating subset of the lab's questions
     (retry-failed attempts contain only the failed questions).
     """
     __tablename__ = "exam_attempts"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    session_id = Column(UUID(as_uuid=True), ForeignKey("lab_sessions.id", ondelete="CASCADE"), nullable=False)
+    session_id = Column(UUID(as_uuid=True), ForeignKey("lab_sessions.id", ondelete="SET NULL"), nullable=True)
     student_id = Column(UUID(as_uuid=True), ForeignKey("students.id"), nullable=False)
     lab_id = Column(String, ForeignKey("labs.id"), nullable=False)
     mode = Column(String, default="practice", nullable=False)
@@ -228,7 +233,8 @@ class QuestionState(Base):
     status = Column(String, default="unanswered", nullable=False)  # unanswered | passed | failed
     checks_run = Column(Integer, default=0, nullable=False)
     last_passed = Column(Boolean, nullable=True)
-    last_output = Column(Text, nullable=True)
+    last_output = Column(Text, nullable=True)   # v2: one result line; v3: JSON list of checks
+    solution_viewed = Column(Boolean, default=False, nullable=False, server_default="false")
     hints_revealed = Column(Integer, default=0, nullable=False)
     flagged = Column(Boolean, default=False, nullable=False)
     first_passed_at = Column(DateTime(timezone=True), nullable=True)
@@ -238,6 +244,36 @@ class QuestionState(Base):
 
     __table_args__ = (
         UniqueConstraint("attempt_id", "question_id", name="uq_attempt_question"),
+    )
+
+
+class XpAward(Base):
+    """XP is paid once per key. question_id is "" for a whole-lab award (v2 labs)."""
+    __tablename__ = "xp_awards"
+
+    student_id = Column(UUID(as_uuid=True), ForeignKey("students.id", ondelete="CASCADE"), primary_key=True)
+    lab_id = Column(String, ForeignKey("labs.id", ondelete="CASCADE"), primary_key=True)
+    question_id = Column(String, primary_key=True, default="")
+    xp = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class Mistake(Base):
+    """A missed v3 question, due again after 1, 3, then 7 days."""
+    __tablename__ = "mistakes"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    student_id = Column(UUID(as_uuid=True), ForeignKey("students.id", ondelete="CASCADE"), nullable=False)
+    lab_id = Column(String, ForeignKey("labs.id", ondelete="CASCADE"), nullable=False)
+    question_id = Column(String, nullable=False)
+    note = Column(Text, nullable=True)
+    step = Column(Integer, default=1, nullable=False)   # 1..3
+    missed_at = Column(DateTime(timezone=True), nullable=False)
+    due_at = Column(DateTime(timezone=True), nullable=False)
+    resolved = Column(Boolean, default=False, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("student_id", "lab_id", "question_id", name="uq_mistake"),
     )
 
 

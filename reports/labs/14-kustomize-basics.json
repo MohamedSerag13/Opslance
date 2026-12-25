@@ -2,8 +2,8 @@
  "lab": "14-kustomize-basics",
  "k8s": "v1.37.0",
  "profile": "single",
- "finished": "2026-12-24T21:34:42Z",
- "start_seconds": 47.2,
+ "finished": "2026-12-25T10:04:07Z",
+ "start_seconds": 50.4,
  "proven": 20,
  "total": 20,
  "questions": [
@@ -19,7 +19,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 36.7
+   "seconds": 37.4
   },
   {
    "id": "q02",
@@ -28,7 +28,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 27.4
+   "seconds": 27.8
   },
   {
    "id": "q03",
@@ -37,7 +37,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 25.0
+   "seconds": 27.1
   },
   {
    "id": "q04",
@@ -52,7 +52,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 39.2
+   "seconds": 39.7
   },
   {
    "id": "q05",
@@ -61,7 +61,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 21.8
+   "seconds": 20.0
   },
   {
    "id": "q06",
@@ -90,7 +90,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 34.0
+   "seconds": 33.6
   },
   {
    "id": "q08",
@@ -104,7 +104,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 36.5
+   "seconds": 38.4
   },
   {
    "id": "q09",
@@ -113,7 +113,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 17.9
+   "seconds": 15.3
   },
   {
    "id": "q10",
@@ -130,7 +130,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 30.2
+   "seconds": 31.3
   },
   {
    "id": "q11",
@@ -144,7 +144,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 21.9
+   "seconds": 20.5
   },
   {
    "id": "q12",
@@ -158,7 +158,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 34.1
+   "seconds": 36.1
   },
   {
    "id": "q13",
@@ -167,7 +167,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 21.7
+   "seconds": 28.8
   },
   {
    "id": "q14",
@@ -180,7 +180,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 41.8
+   "seconds": 40.7
   },
   {
    "id": "q15",
@@ -198,7 +198,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 32.8
+   "seconds": 30.4
   },
   {
    "id": "q16",
@@ -212,7 +212,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 53.9
+   "seconds": 37.2
   },
   {
    "id": "q17",
@@ -225,7 +225,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 44.0
+   "seconds": 29.8
   },
   {
    "id": "q18",
@@ -241,7 +241,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 50.9
+   "seconds": 32.2
   },
   {
    "id": "q19",
@@ -256,7 +256,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 21.1
+   "seconds": 4.3
   },
   {
    "id": "q20",
@@ -269,7 +269,7 @@
    "solution_passes": true,
    "reset_fails_again": true,
    "proven": true,
-   "seconds": 53.6
+   "seconds": 45.2
   }
  ]
 }

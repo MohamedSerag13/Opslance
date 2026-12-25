@@ -111,13 +111,18 @@ def _redeem_ticket(ticket: str, scope: str, session_id: str | None = None):
 
 
 @router.websocket("/terminal/{session_id}")
-async def websocket_terminal(websocket: WebSocket, session_id: str, ticket: str = ""):
+async def websocket_terminal(websocket: WebSocket, session_id: str, ticket: str = "", tab: str = "1"):
     payload = _redeem_ticket(ticket, "terminal", session_id)
     if not payload:
         # reject before accepting so the client sees a failed handshake
         await websocket.close(code=1008)
         return
     await websocket.accept()
+
+    if tab not in ("1", "2", "3", "4"):
+        await websocket.send_text("Unknown terminal tab.\r\n")
+        await websocket.close()
+        return
 
     valid_id = _validate_session_id(session_id)
     if not valid_id:
@@ -154,7 +159,7 @@ async def websocket_terminal(websocket: WebSocket, session_id: str, ticket: str 
         return
 
     lm_url = (f"{LAB_MANAGER_URL.replace('http', 'ws', 1)}"
-              f"/internal/pty?container={container_name}&token={LAB_API_TOKEN}")
+              f"/internal/pty?container={container_name}&tab={tab}&token={LAB_API_TOKEN}")
 
     # Human-readable reason for a failed proxy session, written into the
     # student's terminal before the socket closes (None = clean exit, e.g.

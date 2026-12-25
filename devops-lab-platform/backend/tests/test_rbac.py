@@ -56,3 +56,8 @@ def test_other_students_session_invisible(client, db, make_student, make_lab):
     assert client.get(f"/api/sessions/{sid}", headers=sh).status_code == 404
     assert client.delete(f"/api/sessions/{sid}", headers=sh).status_code == 404
     assert client.post(f"/api/sessions/{sid}/check", headers=sh).status_code == 404
+
+
+def test_learner_without_a_group_is_told_what_to_do(client, student_headers, make_lab):
+    r = client.get(f"/api/labs/{make_lab().id}", headers=student_headers)
+    assert r.status_code == 403 and "Ask your administrator" in r.json()["detail"]
