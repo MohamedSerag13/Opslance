@@ -78,6 +78,8 @@ def lesson_problems(path: Path) -> list:
             out.append("check needs exactly 3 pairs of question and answer")
         if not isinstance(meta["practice"], list):
             out.append("practice must be a list")
+        if meta.get("profile", "single") not in labrt.PROFILES:
+            out.append(f"unknown profile {meta['profile']}")
     except Exception as e:
         return [f"cannot read: {type(e).__name__} {e}"]
     if not re.fullmatch(r"\d\d-[a-z0-9-]+", path.stem):
@@ -88,6 +90,33 @@ def lesson_problems(path: Path) -> list:
     if not 300 <= len(prose.split()) <= 700:
         out.append(f"{len(prose.split())} words, need 300 to 700")
     return out
+
+
+def run_lessons(args) -> int:
+    """Run the bash blocks of every worked example, in order, as the learner. One cluster per profile."""
+    bad, by_profile = 0, {}
+    for path in sorted(LESSONS.glob(f"{args.lab}*/*.md")):
+        _, front, body = path.read_text().split("---\n", 2)
+        blocks = re.findall(r"^```bash\n(.*?)^```", body.partition("## Worked example")[2].partition("\n## Exam tips")[0], re.M | re.S)
+        by_profile.setdefault(yaml.safe_load(front).get("profile", "single"), []).append((path, blocks))
+    if not by_profile:
+        sys.exit(f"no lesson matches {args.lab!r}")
+    for profile, lessons in by_profile.items():
+        session = args.session or f"lessons-{profile}"
+        if not args.session:
+            labrt.wait_for_slot(session, profile)
+        try:
+            for path, blocks in lessons:
+                p = labrt.ws_exec(session, "set -euo pipefail\ncd ~\n" + "\n".join(blocks))
+                failed = p.returncode != 0 or not blocks
+                bad += failed
+                print(f"{'FAIL' if failed else 'ok'} {path.parent.name}/{path.name} ({len(blocks)} blocks)", flush=True)
+                if failed or args.show:
+                    print((p.stdout + p.stderr)[-3000:], flush=True)
+        finally:
+            if not args.session:
+                labrt.down(session)
+    return bool(bad)
 
 
 def prove(session: str, q: dict) -> dict:
@@ -169,6 +198,8 @@ def main() -> int:
     p = sub.add_parser("test"); p.add_argument("lab"); p.add_argument("--question", nargs="*")
     p.add_argument("--session", help="reuse a session started with `labctl up`")
     p.add_argument("--jobs", type=int, default=4); p.add_argument("--keep", action="store_true")
+    p = sub.add_parser("lessons"); p.add_argument("lab"); p.add_argument("--session")
+    p.add_argument("--show", action="store_true", help="print the output of every example")
     sub.add_parser("report")
     a = ap.parse_args()
     if a.cmd == "validate":
@@ -188,6 +219,8 @@ def main() -> int:
         labrt.down(a.session)
     elif a.cmd == "test":
         return test(a)
+    elif a.cmd == "lessons":
+        return run_lessons(a)
     else:
         rows = [json.loads(p.read_text()) for p in sorted(REPORTS.glob("*.json"))]
         for r in rows:

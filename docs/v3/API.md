@@ -80,8 +80,9 @@ logged and left out; it never breaks the course.
 - `next` `{kind: "lesson"|"lab", folder, slug, lab_id, title}`: the first lesson that is not done or lab that is not passed,
   in course order, skipping locked labs. `null` when nothing is left.
 
-`GET /learn/cka/{folder}/{slug}` : `{folder, slug, title, minutes, topics[], docs[], kodekloud, body_md, check[] {question, answer},
-practice[] {id, title}, done}`. `kodekloud` may be null. Unknown lesson: 404.
+`GET /learn/cka/{folder}/{slug}` : `{folder, slug, title, minutes, topics[], docs[], kodekloud, profile, body_md,
+check[] {question, answer}, practice[] {id, title}, done}`. `kodekloud` may be null; `profile` is the playground for the worked
+example (default `single`). Unknown lesson: 404.
 `PUT /learn/cka/{folder}/{slug}` `{done: bool}` : `{done}`. Lessons are open to every signed-in learner, on every plan.
 
 `GET /courses` lists the course `cka` first, with `player: true` (false for the others) and `enrollment_pct` = lessons done and

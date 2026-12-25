@@ -12,6 +12,7 @@ minutes: 6                            # honest reading time, with typing the exa
 docs:                                 # 1 to 3 official pages that you opened
   - https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
 kodekloud: https://notes.kodekloud.com/docs/Certified-Kubernetes-Administrator-CKA/<path>/page   # leave out when the list has none
+profile: single                       # optional, cluster for the worked example: single (default), multi, bare or upgrade
 practice: [q09, q12]                  # questions of the section lab that use this topic, [] when none
 check:                                # exactly 3
   - question: Which field picks the object that a patch changes?
@@ -25,8 +26,10 @@ check:                                # exactly 3
 
 Rules
 - 300 to 700 words outside code blocks, with exactly those four `##` headings in that order. Simple English, short sentences.
-- The worked example is complete: the learner can paste it on a `single` cluster of this platform and see the shown result.
-  Use your own names and scenario, and only images from `labs/kubernetes/versions.env`. Never reuse a scenario or an
+- The worked example is complete: the learner can paste it into a playground of the lesson's `profile` and see the shown result.
+  Commands go in ```bash blocks, output in ```text blocks. `./labctl lessons <NN>` runs the bash blocks of every worked
+  example in order, as the learner, and stops at the first command that fails (write `|| true` after one that should fail).
+  Work in a namespace named `lesson-<word>` and delete it at the end. Use your own names and scenario, and only images from `labs/kubernetes/versions.env`. Never reuse a scenario or an
   answer of the section lab, and never quote a check.
 - Every fact comes from the official docs for Kubernetes v1.37, Helm v4 or Kustomize v5, not from memory. Say so when a
   feature is alpha, beta or removed.
