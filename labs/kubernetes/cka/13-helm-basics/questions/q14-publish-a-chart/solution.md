@@ -24,11 +24,13 @@ the check.
 
 ## Why it works
 
-`apiVersion`, `name` and `version` are required in `Chart.yaml`, and the version must follow SemVer. The index stores
-the metadata, the digest and the address of each package. Helm 3 and Helm 4 use the same format.
+`apiVersion`, `name` and `version` are required in `Chart.yaml`, and the version must follow SemVer. The object
+name `Tide_Table` is only a warning for Helm, but no cluster accepts it. The index stores the metadata, the digest and
+the address of each package. Helm 3 and Helm 4 use the same format.
 
 ## Common mistakes
 
 - Creating the index before the package, which leaves it empty.
 - Leaving out `--url`. The addresses are then relative to the place of the index.
-- Writing `appVersion: 3.0` without quotes. It is a number, and tools can shorten it to 3.
+- Writing `appVersion: 3.0` without quotes. It is a number: Helm's check reports an error, and
+  the package says `3`.

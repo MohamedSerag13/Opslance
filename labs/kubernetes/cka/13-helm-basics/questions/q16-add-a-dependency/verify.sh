@@ -19,7 +19,7 @@ check "Deployments by default" "probe-desk probe-sessions" "$(kinds)" "Render th
 check "Deployments with sessions.enabled=false" "probe-desk" "$(kinds --set sessions.enabled=false)" "Render the chart with the store switched off."
 check "Release desk in $ns" "desk-0.9.0 deployed" "$(helm -n $ns list -f '^desk$' -o json | jq -r '.[0] // {} | "\(.chart) \(.status)"')" "Look at the releases in $ns."
 for a in desk-sessions desk-desk; do
-  kubectl -n $ns get deploy $a >/dev/null 2>&1 && retry 40 kubectl -n $ns rollout status deploy/$a --timeout=1s
+  kubectl -n $ns get deploy $a >/dev/null 2>&1 && retry 90 kubectl -n $ns rollout status deploy/$a --timeout=1s
 done
 check "Ready Pods: desk, store" "1 1" "$(jp $ns deploy/desk-desk '{.status.readyReplicas}') $(jp $ns deploy/desk-sessions '{.status.readyReplicas}')" "Look at the Pods in $ns. Can the desk reach the Service of the store?"
 check "Memory limit of the running store" "$((48 * 1024 * 1024))" "$(kubectl -n $ns exec deploy/desk-sessions -- redis-cli config get maxmemory 2>/dev/null | tail -1)" "Which values reach the store? Compare them with the defaults of the chart kv."

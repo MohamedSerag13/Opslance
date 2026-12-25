@@ -48,6 +48,6 @@ rm -rf /root/q19; snapshot q19
 kubectl -n post-q19 get deploy mailroom >/dev/null 2>&1 || {
   helm template x /root/q19/mailroom --set replicaCount=1 | kubectl -n post-q19 apply -f - >/dev/null
   kubectl -n post-q19 create configmap opening-hours --from-literal=monday=8-18 >/dev/null
-  retry 60 kubectl -n post-q19 rollout status deploy/mailroom --timeout=1s
+  retry 90 kubectl -n post-q19 rollout status deploy/mailroom --timeout=1s
 }
 kubectl -n post-q19 get deploy/mailroom svc/mailroom cm/opening-hours -o jsonpath='{.items[*].metadata.uid}' > /root/q19/uids

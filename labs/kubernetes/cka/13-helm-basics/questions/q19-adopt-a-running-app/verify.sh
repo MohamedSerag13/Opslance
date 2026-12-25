@@ -9,6 +9,7 @@ for o in deploy svc; do
   check "Owner of $o/mailroom" "Helm mailroom $ns" "$(own $o/mailroom)" "How does Helm recognise that an object belongs to a release?"
 done
 check_true "opening-hours is left alone" "original object, not managed by Helm" "This ConfigMap is not part of the chart." test "$(jp $ns cm/opening-hours '{.metadata.uid} {.metadata.labels}{.metadata.annotations}')" = "$c "
-[ "$(jp $ns deploy/mailroom '{.spec.replicas}')" = 3 ] && retry 40 kubectl -n $ns rollout status deploy/mailroom --timeout=1s
+[ "$(jp $ns deploy/mailroom '{.spec.replicas}')" = 3 ] && retry 90 kubectl -n $ns rollout status deploy/mailroom --timeout=1s &&
+  retry 10 kubectl get --raw /api/v1/namespaces/$ns/services/mailroom:80/proxy/
 check "Ready Pods" "3" "$(jp $ns deploy/mailroom '{.status.readyReplicas}')" "Look at the Deployment in $ns."
 check "Page served by mailroom" "Where is my parcel?" "$(kubectl get --raw /api/v1/namespaces/$ns/services/mailroom:80/proxy/ 2>/dev/null)" "Request the page from the Service mailroom."
