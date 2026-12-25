@@ -37,10 +37,11 @@ api() { kubectl get --raw /readyz; }
 retry 120 api || { echo "the API server did not come back" >&2; exit 1; }
 
 strip='del(.status, .metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp, .metadata.generation, .metadata.managedFields, .metadata.annotations)'
+put_object() { if kubectl -n kube-system get $o; then kubectl replace -f - <<<"$want"; else kubectl create -f - <<<"$want"; fi; }
 for i in $(seq 0 5); do
   want=$(jq -S ".items[$i] | $strip" $G/objects.json); o=$(jq -r '(.kind | ascii_downcase) + "/" + .metadata.name' <<<"$want")
   [ "$(kubectl -n kube-system get $o -o json 2>/dev/null | jq -S "$strip")" = "$want" ] && continue
-  kubectl replace -f - <<<"$want" >/dev/null 2>&1 || kubectl create -f - <<<"$want" >/dev/null
+  retry 30 put_object
 done
 
 node_known() { kubectl get node $1; }
@@ -60,5 +61,6 @@ system_up() { [ "$(kubectl -n kube-system get pods -l 'k8s-app in (kube-dns, kub
 retry 100 system_up || { echo "CoreDNS, kube-proxy or kindnet is not ready" >&2; exit 1; }
 
 ns="names-q12 shop-q13 depot-q14 archive-q15 kitchen-q16 farm-q17 quotes-q18 bakery-q19 bank-q20"
+unset -f kubectl   # deleting a namespace takes longer than the request limit above
 drop_ns $ns || drop_ns $ns
 rm -rf /root/q12-* /root/q13-* /root/q1[4-9]-* /root/q20-*
