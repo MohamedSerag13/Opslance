@@ -316,11 +316,11 @@ def test_low_disk_stops_only_the_largest_session(db, make_session, monkeypatch, 
                     {"Name": "unused", "UsageData": {"Size": -1}}]}
     monkeypatch.setattr(worker.docker, "from_env", lambda **kw: type("D", (), {"df": lambda self: usage})())
 
-    monkeypatch.setattr(worker, "_free_disk", lambda: worker.MIN_FREE_DISK)
+    monkeypatch.setattr(worker, "_free_disk", lambda: worker.STOP_FREE_DISK)
     worker.protect_disk()
     assert not stopped  # enough space
 
-    monkeypatch.setattr(worker, "_free_disk", lambda: worker.MIN_FREE_DISK - 1)
+    monkeypatch.setattr(worker, "_free_disk", lambda: worker.STOP_FREE_DISK - 1)
     for expected in (cluster, compose, None):  # 3 GB and 3 bytes, then 3 GB, then nothing worth stopping
         stopped.clear()
         worker.protect_disk()

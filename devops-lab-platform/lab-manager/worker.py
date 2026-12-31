@@ -38,7 +38,8 @@ MAX_STARTS = int(os.getenv("LAB_MAX_PARALLEL_STARTS", "4"))
 HOST_FULL_WAIT = 30                     # seconds a start waits for a slot, e.g. one that is being freed right now
 HOST_FULL = "The lab host is full right now. Wait for another lab to finish, then try again."
 START_FAILED = "The lab environment could not start. Please launch it again."
-MIN_FREE_DISK = 5 * 10**9               # bytes; below this nothing starts and the largest session is stopped
+MIN_FREE_DISK = 5 * 10**9               # bytes; below this nothing starts
+STOP_FREE_DISK = 2 * 10**9              # bytes; below this the largest session is stopped, even a running exam
 WORTH_STOPPING = 5 * 10**8              # bytes; stopping a smaller session would cost its work and free nothing
 DISK_LOW = "The lab host is low on disk space. Please try again later, or tell your administrator."
 DISK_STOPPED = "The lab was stopped because the lab host is low on disk space and this lab used the most. Please launch it again."
@@ -550,8 +551,8 @@ def _disk_use() -> dict:
 
 
 def protect_disk():
-    """Below MIN_FREE_DISK, stop the session that uses the most disk. One per pass, then measure again."""
-    if _free_disk() >= MIN_FREE_DISK:
+    """Below STOP_FREE_DISK, stop the session that uses the most disk. One per pass, then measure again."""
+    if _free_disk() >= STOP_FREE_DISK:
         return
     use = _disk_use()
     with SessionLocal() as db:
