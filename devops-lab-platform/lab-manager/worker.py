@@ -296,6 +296,10 @@ def _harden_compose(compose: dict, lab_limits: dict, lab_id: str, lab_src: str) 
             # Never the workstation: the learner is root there, and that is a path to the host.
             svc["privileged"] = i > 0 and svc.get("privileged") is True
             svc.pop("network_mode", None)
+            # memory and processes as for the control plane and the workstation of a v3 lab (labrt.py)
+            cpus, mem, max_pids = ("2", "1800m", 4096) if svc["privileged"] else ("1", "512m", 256)
+            svc.setdefault("deploy", {})["resources"] = {"limits": {"cpus": cpus, "memory": mem, "pids": max_pids}}
+            svc["pids_limit"] = max_pids
         else:
             svc.pop("privileged", None)
             svc.setdefault("deploy", {})["resources"] = {

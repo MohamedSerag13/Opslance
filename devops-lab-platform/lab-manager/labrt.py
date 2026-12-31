@@ -152,9 +152,11 @@ def up(session: str, profile: str, stage=lambda text: None, addons=()) -> None:
                     env={**os.environ, "KIND_EXPERIMENTAL_DOCKER_NETWORK": n})
                 kubeconfig = run(KIND, "get", "kubeconfig", "--internal", "--name", n).stdout
         nodes = node_names(session, profile)
+        host_cpus = int(run("docker", "info", "-f", "{{.NCPU}}").stdout)
         for alias, container in nodes.items():
-            mem = "1800m" if alias == "controlplane" else "900m"
-            run("docker", "update", "--memory", mem, "--memory-swap", mem, "--pids-limit", "4096", container)
+            # Three nodes get 3/4 of the host together, the control plane half of that: a starved API server restarts.
+            cpus, mem = (host_cpus * 3 / 8, "1800m") if alias == "controlplane" else (host_cpus * 3 / 16, "900m")
+            run("docker", "update", "--cpus", cpus, "--memory", mem, "--memory-swap", mem, "--pids-limit", "4096", container)
             # kindnet finds its node's Pods by hostname; with kind's container name no NetworkPolicy has any effect
             run("docker", "exec", container, "hostname", alias)
         _connect(session, nodes)

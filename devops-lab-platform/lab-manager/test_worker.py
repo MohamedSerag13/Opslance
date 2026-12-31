@@ -90,6 +90,13 @@ def test_only_the_k3s_server_is_privileged():
         assert {n for n, svc in services.items() if svc["privileged"]} == {"k3s-server"}, path
 
 
+def test_every_service_of_every_lab_has_limits():
+    for path in WEEKLY + LINUX:
+        for svc in _hardened(path).values():
+            limits = svc["deploy"]["resources"]["limits"]
+            assert float(limits["cpus"]) > 0 and limits["memory"] and limits["pids"] == svc["pids_limit"] > 0, path
+
+
 def test_linux_labs_stay_locked_down():
     assert len(LINUX) == 64
     for path in LINUX:
