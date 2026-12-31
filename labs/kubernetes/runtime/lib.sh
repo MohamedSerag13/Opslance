@@ -21,8 +21,18 @@ retry() {
   local end=$((SECONDS + s))
   until "$@" >/dev/null 2>&1; do [ $SECONDS -ge $end ] && return 1; sleep 1; done
 }
-# jp NAMESPACE RESOURCE JSONPATH : empty when the object or field is missing
-jp() { kubectl -n "$1" get "$2" -o jsonpath="$3" 2>/dev/null || true; }
+# jp NAMESPACE RESOURCE JSONPATH : empty when the object or field is missing.
+# Asks up to 3 times when the API does not answer: a short overload must not look like a wrong answer.
+jp() {
+  local out err i; err=$(mktemp)
+  for i in 1 2 3; do
+    out=$(kubectl -n "$1" get "$2" -o jsonpath="$3" 2>"$err") && break
+    out=''; grep -q '(NotFound)' "$err" && break
+    grep -qiE 'refused|time(d )?out|unable to connect|unavailable|unable to handle|EOF|etcdserver|connection reset|too many requests' "$err" || break
+    [ "$i" = 3 ] || sleep 1
+  done
+  rm -f "$err"; printf '%s' "$out"
+}
 # put PATH : write stdin into the learner's home, owned by the learner
 put() { mkdir -p "$LAB_HOME/$(dirname "$1")"; cat > "$LAB_HOME/$1"; chown -R 1500:1500 "$LAB_HOME/${1%%/*}"; }
 # snapshot DIR : in setup.sh, keep the grader's own copy of a folder under the learner's home
