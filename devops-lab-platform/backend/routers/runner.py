@@ -40,6 +40,8 @@ router = APIRouter()
 EXAM_CHECK_RETRY_CAP = 5
 FINAL_RETRY_CAP = 20
 MISTAKE_DAYS = (1, 3, 7)
+REPAIR_FAILED = ("The question you left could not be repaired, so the cluster is still broken. Go back to it and "
+                 "leave it again to retry, or finish the attempt. Your results are saved.")
 
 
 def _valid_uuid(value: str):
@@ -100,6 +102,7 @@ def _lock_attempt(db: Session, s: models.LabSession, attempt: models.ExamAttempt
         return False
     db.refresh(s)
     db.refresh(attempt)
+    s.last_activity_at = utcnow()  # again: the refresh dropped what _live_question had set
     return True
 
 
@@ -253,12 +256,33 @@ def _record_v3_result(st: models.QuestionState, result: dict) -> None:
         st.first_passed_at = now
 
 
+def _close_open_question(s: models.LabSession, attempt: models.ExamAttempt, final: bool = False) -> None:
+    """Grade the injected disruptive question, then repair the cluster: once repaired, it would look solved.
+    Raises when the repair fails. The question then stays open, so the next call tries the repair again."""
+    qid = s.open_question
+    st = next((x for x in attempt.question_states if x.question_id == qid), None)
+    if st and st.status != "passed":
+        try:
+            result = verification.question_action(s.runtime_id, s.lab_id, qid, "verify", FINAL_RETRY_CAP)
+            if final or result["passed"] or st.checks_run:  # only looked at so far is not failed
+                _record_v3_result(st, result)
+        except HTTPException:
+            pass  # a checker that cannot run must not keep the cluster broken
+    verification.question_action(s.runtime_id, s.lab_id, qid, "restore")
+    s.open_question = None
+
+
 def _grade_v3(s: models.LabSession, attempt: models.ExamAttempt, questions: list) -> None:
-    """Final grading of every question. A disruptive question can only be graded while it is
-    injected, so otherwise the result recorded when the learner left it stands."""
+    """Final grading of every question. The disruptive question that is still injected goes first, because it
+    breaks the cluster for the others. The other disruptive ones keep the result recorded when the learner left them."""
+    if s.open_question:
+        try:
+            _close_open_question(s, attempt, final=True)
+        except HTTPException:
+            return  # still broken, or gone: the others would fail for that reason, so their recorded results stand
+
     states = {qs.question_id: qs for qs in attempt.question_states}
-    todo = [q["id"] for q in _questions_for_attempt(attempt, questions)
-            if not q.get("disruptive") or (s.open_question == q["id"] and states[q["id"]].status != "passed")]
+    todo = [q["id"] for q in _questions_for_attempt(attempt, questions) if not q.get("disruptive")]
 
     runtime_id, lab_id = s.runtime_id, s.lab_id
 
@@ -606,29 +630,29 @@ def _check_v3(db: Session, s, attempt, questions: list, q: dict, st, student) ->
 @router.post("/{session_id}/attempts/{attempt_id}/questions/{question_id}/open")
 def open_question(session_id: str, attempt_id: str, question_id: str, background_tasks: BackgroundTasks,
                   db: Session = Depends(get_db), student=Depends(rate_limit_student)):
-    """Inject a disruptive question. The previous one is graded, then restored, because
-    its result cannot be checked once the cluster is repaired."""
-    s, attempt, _meta, questions, q, _st = _live_v3_question(
+    """Inject a disruptive question, after the previous one is graded and repaired."""
+    s, attempt, _meta, _questions, q, _st = _live_v3_question(
         db, student, session_id, attempt_id, question_id, background_tasks)
     _lock_attempt(db, s, attempt)
-    previous = s.open_question
-    if previous != q["id"]:
-        if previous:
-            st = next((x for x in attempt.question_states if x.question_id == previous), None)
-            if st and attempt.status == "active" and st.status != "passed":
-                result = verification.question_action(s.runtime_id, s.lab_id, previous, "verify", FINAL_RETRY_CAP)
-                if result["passed"] or st.checks_run:
-                    _record_v3_result(st, result)
-            verification.question_action(s.runtime_id, s.lab_id, previous, "restore")
-            s.open_question = None
-        if q.get("disruptive"):
+    if attempt.status != "active":
+        raise HTTPException(400, "Attempt is completed")
+    try:
+        if s.open_question and s.open_question != q["id"]:
+            try:
+                _close_open_question(s, attempt)
+            except HTTPException as e:
+                raise HTTPException(e.status_code, REPAIR_FAILED if e.status_code == 502 else e.detail) from e
+        if q.get("disruptive") and s.open_question != q["id"]:
+            s.open_question = q["id"]
             try:
                 verification.question_action(s.runtime_id, s.lab_id, q["id"], "setup")
             except HTTPException:
-                db.commit()  # the previous question is restored even though this injection failed
+                # half injected is still broken: take it out again, or the other questions fail on it
+                verification.question_action(s.runtime_id, s.lab_id, q["id"], "restore")
+                s.open_question = None
                 raise
-            s.open_question = q["id"]
-    db.commit()
+    finally:
+        db.commit()  # after a failure too: what was graded, repaired or injected is a fact
     return {"ok": True}
 
 
