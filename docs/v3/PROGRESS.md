@@ -1,30 +1,27 @@
 # Opslance v3 progress
 
-Updated 2026-12-25, 17:40. Work was stopped at 17:30 at the learner's request. No agent, cluster or test app is running.
-Everything is committed: unfinished work is on its own branch, and only the grading fix was merged.
-Proven and accepted: 20 of 340 questions (lab 14), 0 of 137 lessons.
+Updated 2026-12-31. Work stopped with everything committed. No agent is running.
 
 ## Branches
-Worktrees are in `.claude/worktrees/agent-<id>`, local branches are `worktree-agent-<id>`. "GitHub name" is the name to push to.
-"Passed once" means that labctl proved the question on a used cluster; the orchestrator read the log but did not rerun it.
+Worktrees are in `.claude/worktrees/agent-<id>`. The copies on GitHub (`wip/*`, `main`) are from 2026-12-25 and older than these.
+Agent results are claims until the orchestrator has rerun them.
 
-| GitHub name, id, commit | Holds | Proven | Not proven | Next step |
-|---|---|---|---|---|
-| `v3` | Platform, lab 14, grading fix, `bare` and `upgrade` clusters | Lab 14: 20 of 20 on a clean cluster, and in Chrome. 199 backend and 20 worker tests pass | `labrt.py` since `b81b8ec`: unit tests only, no cluster has started with it. The images `node-bare` and `node-upgrade` were never built (package downloads failed three times on the overloaded machine) | On a quiet machine: start lab 14 once, build both images, install a cluster with plain `kubeadm init`, run a kubeadm upgrade |
-| `wip/lab-13`, `a2028372869e75979`, `04aa497` | Helm Basics, 20 questions | 16 passed once with the current scripts: q01 to q10, q12, q14, q15, q17, q18, q20 | q11 timed out while deleting its namespace and q13 ended without a message, both in the last run. q16 and q19 have not run since they changed. No full clean run | Prove those four alone on the machine, check second approaches and the commands of `solution.md`, one full clean run, merge |
-| `wip/lab-17`, `a08d44c4a4115a1e8`, `8074187` | Mock Exam, 20 questions | q02 and q14 passed once | The other 18. q04 passed, but its setup changed afterwards | Prove in small groups on one 3-node cluster, set up all 20 together, two full clean runs, merge |
-| `wip/lab-12`, `aec40569e4f94d6e7`, `f3b7478` | Troubleshooting, 20 questions, shared `heal.sh` | Nothing certain. The author reported q01 to q11 from partial runs, q01 to q07 changed since | q12 to q20, and `heal.sh` itself: no verified run, and once it exited 1 after 90 s without a message | Merge v3, give every failure in `heal.sh` a message, prove it alone, then all questions, then two full clean runs |
-| `wip/lessons`, `aba4ff5c016d2496c`, `97e3202` | Kustomize lessons 01 to 04 | `labctl validate 14` accepts all four | Their examples have not run on a cluster (`labctl lessons 14`), nobody has reviewed the text | Lessons 05 to 16, then sections 13, 12, 15 |
-| `wip/backend`, `a2757bc233553d429`, `e51abea` | Grading fix (already in v3), and 403 for labs hidden from the learner's group | Grading fix, see v3 | The 403 fix: the author's run shows 200 tests passed, not rerun, so not merged | Rerun the tests and merge it, then build the player, study plan and playground from `API.md`, phase 4 |
-| `wip/today-view`, `acb0582f7687202a1`, `0fcbdbd` | Types, date helpers, block timer and dialogs for the Today view | Nothing | All of it: no page uses it, not linted, built or tested | Build the page, the plan page, playground and history. Remove `pw.local.config.ts` and `e2e/zz-before.spec.ts` before a merge |
-| `wip/security-review`, `ac9c78950ca4b3623`, `cf35f48` | Interim security review, one file | Part of the findings, marked in the file | S1, S2, S3, S10, S11, S13, S16, S17 | Finish the proofs, then fix by severity |
+| Work, id | State | Next step |
+|---|---|---|
+| Lab 17, `a08d44c4a4115a1e8` | Merged. 20 of 20 on a clean cluster with the CPU limits, and an exam rehearsal with 68 of 68 gradings | Browser journey for lab 17 on the full stack, then the start command for the learner |
+| Lab-manager limits, branch `sec-lab-manager` | Part of the lab 17 branch. 24 worker and 25 lifecycle tests pass | Start one weekly lab with the new limits |
+| Backend, `a2757bc233553d429` | Course player, study plan, playground, limits and login fixes. The author reports 246 backend tests. Last commits not reviewed | Review from `9b583d4` on, rerun both suites, merge |
+| Today view, plan, playground UI, `acb0582f7687202a1` | Reviewed. 21 browser tests with simulated answers | Merge after the backend, test against the real one |
+| Course player UI, `a20fa9807e101ab24` | Built, no report, last commit is WIP | Review, lint, build, test, merge |
+| Lessons, `aba4ff5c016d2496c` | 81 of 137 written, 21 ran offline | Run the examples: `labctl lessons <NN>`. Then write 10, 05, 02, 03, 04, 01 |
+| Lab 15, `a105adc8eaac76bea` | 20 questions written, none run on a real cluster | Prove on one cluster, review |
+| Lab 13, `a2028372869e75979` | 16 of 20 passed once | Merge v3, prove, one clean run, merge |
+| Lab 12, `aec40569e4f94d6e7` | Nothing certain | As lab 13. Repair `heal.sh` first |
+| Security review, `ac9c78950ca4b3623` | Finished, private: never push this branch while findings are open | Check each fix against it |
 
-Without a commit, so there is nothing to push: lab 15 (`a105adc8eaac76bea`) and the course player (`a20fa9807e101ab24`). Both agents had only read.
-Merged long ago: `a6bb57f3a25016139`, `a646accf2cb238395`, `a8a2aaf632cc7294f`.
-Not started: labs 11, 10, 16, then 01 to 09. Lab 11 needs `bare`, lab 06 needs `upgrade`.
-
-For lab 12, on merge: remove the block from `# shortcut: kindnet` to `9>/root/kindnet.lock` in the `setup.sh` of q10 and q11 and
-rerun both.
+Rules learned: one lab cluster at a time, no other containers, and heavy commands only through `heavy.sh`.
+Helpers and briefs are in `~/.cache/opslance` (`COMMON.md`, `labctl.sh`, `heavy.sh`, `lab17/rehearse.py`), not in `/private/tmp`.
+Not started: labs 11, 10, 16, then 01 to 09.
 
 ## Done
 - ADR-001 runtime, schema v3, `labctl`, API contract. Section 3 defects of the brief fixed with tests (`adc7651`).
@@ -43,12 +40,7 @@ rerun both.
   met a real lesson yet. `prove()` now removes the last fault of a disruptive question; not yet run on one.
 
 ## Next, in order
-1. Lab 13, then lab 17, then lab 12, each alone on the machine and each merged after a clean rerun. Then 11, 10, 15, 16, then 01 to 09.
-2. Backend of phase 4, then both UI parts, then the browser journey again on the full stack.
-3. `bare` and `upgrade`, code review of the whole v3 diff, review of each lab by someone who did not write it.
-4. Hide the weekly labs as legacy when their sections are replaced. Phase 5: reviews, observability, runbooks, docs, CI.
-
-An agent's report is a claim: the orchestrator reruns the proof before merging.
+The table above from top to bottom, then labs 11, 10, 16 and 01 to 09, then phase 5.
 
 ## How to run things
 - Your app: `cd devops-lab-platform && docker compose up -d --build`, then http://localhost. A clean clone first needs
