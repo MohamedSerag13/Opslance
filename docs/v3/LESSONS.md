@@ -13,6 +13,7 @@ docs:                                 # 1 to 3 official pages that you opened
   - https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
 kodekloud: https://notes.kodekloud.com/docs/Certified-Kubernetes-Administrator-CKA/<path>/page   # leave out when the list has none
 profile: single                       # optional, cluster for the worked example: single (default), multi, bare or upgrade
+addons: [gateway]                     # optional: gateway, metrics-server. Playgrounds with one or three nodes always have both
 practice: [q09, q12]                  # questions of the section lab that use this topic, [] when none
 check:                                # exactly 3
   - question: Which field picks the object that a patch changes?
