@@ -32,6 +32,7 @@ class FakeDocker:
 def fake_docker(monkeypatch):
     fake = FakeDocker()
     monkeypatch.setattr(worker.labrt, "run", fake)
+    monkeypatch.setattr(worker, "_free_disk", lambda: worker.MIN_FREE_DISK)
     return fake
 
 
@@ -286,6 +287,48 @@ def test_reconcile_changes_nothing_when_docker_is_down(db, make_session, monkeyp
         worker.reconcile()
     db.refresh(s)
     assert s.status == "running" and not stopped
+
+
+# ---- disk space ----
+
+def test_low_disk_refuses_a_start_with_a_reason(db, make_session, monkeypatch, fake_docker):
+    s, starts = make_session("starting"), []
+    monkeypatch.setattr(worker, "_free_disk", lambda: worker.MIN_FREE_DISK - 1)
+    monkeypatch.setattr(worker, "_start_compose", lambda *a: starts.append(a))
+    worker.start_lab(job(s))
+    db.refresh(s)
+    assert (s.status, s.stage, s.error, starts) == ("expired", "failed", worker.DISK_LOW, [])
+
+
+def test_low_disk_stops_only_the_largest_session(db, make_session, monkeypatch, stopped):
+    small, cluster, compose = make_session(), make_session("submitted"), make_session()
+    gb, home = 10**9, f"ops-{cluster.runtime_id}-home"
+
+    def container(label, value, size, *volumes):
+        return {"Labels": {label: value}, "SizeRw": size, "Mounts": [{"Type": "bind"}, *({"Name": v} for v in volumes)]}
+    usage = {"Containers": [
+        container("opslance.session", small.runtime_id, 1),
+        container("opslance.session", cluster.runtime_id, 1, home), container("opslance.session", cluster.runtime_id, 1, home),
+        container("io.x-k8s.kind.cluster", f"ops-{cluster.runtime_id}", 1, "node-var"),
+        container("com.docker.compose.project", compose.runtime_id, 3 * gb),
+        container("opslance.session", "dev14", 90 * gb)],  # not a session of this platform
+        "Volumes": [{"Name": home, "UsageData": {"Size": gb}}, {"Name": "node-var", "UsageData": {"Size": 2 * gb}},
+                    {"Name": "unused", "UsageData": {"Size": -1}}]}
+    monkeypatch.setattr(worker.docker, "from_env", lambda **kw: type("D", (), {"df": lambda self: usage})())
+
+    monkeypatch.setattr(worker, "_free_disk", lambda: worker.MIN_FREE_DISK)
+    worker.protect_disk()
+    assert not stopped  # enough space
+
+    monkeypatch.setattr(worker, "_free_disk", lambda: worker.MIN_FREE_DISK - 1)
+    for expected in (cluster, compose, None):  # 3 GB and 3 bytes, then 3 GB, then nothing worth stopping
+        stopped.clear()
+        worker.protect_disk()
+        assert [d["runtime_id"] for d in stopped] == ([expected.runtime_id] if expected else [])
+    for s in (small, cluster, compose):
+        db.refresh(s)
+    assert (cluster.status, cluster.error, cluster.auto_stopped) == ("expired", worker.DISK_STOPPED, True)
+    assert (small.status, small.error) == ("running", None)
 
 
 # ---- the API side of the same contract ----
