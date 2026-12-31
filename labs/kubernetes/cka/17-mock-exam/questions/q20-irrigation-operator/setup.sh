@@ -46,6 +46,7 @@ metadata:
 data:
   run.sh: |
     # a very small operator: compares plans and valves every 2 seconds
+    # pretty=false: curl gets indented JSON otherwise, and the greps below need it compact
     trap 'exit 0' TERM
     sa=/var/run/secrets/kubernetes.io/serviceaccount
     api=https://kubernetes.default.svc
@@ -54,11 +55,11 @@ data:
     plans=$api/apis/water.example.com/v1/namespaces/$ns/waterplans
     maps=$api/api/v1/namespaces/$ns/configmaps
     while :; do
-      code=$(call -o /tmp/list -w '%{http_code}' $plans)
+      code=$(call -o /tmp/list -w '%{http_code}' "$plans?pretty=false")
       [ "$code" = 200 ] || echo "cannot list waterplans: HTTP $code"
       if [ "$code" = 200 ]; then
         for name in $(grep -o '"name":"[^"]*"' /tmp/list | cut -d'"' -f4 | sort -u); do
-          code=$(call -o /tmp/plan -w '%{http_code}' $plans/$name)
+          code=$(call -o /tmp/plan -w '%{http_code}' "$plans/$name?pretty=false")
           [ "$code" = 200 ] || { echo "cannot get waterplan $name: HTTP $code"; continue; }
           zone=$(grep -o '"zone":"[^"]*"' /tmp/plan | cut -d'"' -f4)
           minutes=$(grep -o '"minutes":[0-9]*' /tmp/plan | cut -d: -f2)

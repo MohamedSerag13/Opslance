@@ -8,7 +8,8 @@ $C "cd /etc/kubernetes && ls -d manifests/* manifests/.[!.]* 2>/dev/null | grep 
 # put the originals back only where the learner changed them
 if [ -s $good ] && ! $C "tar -C / -df -" < $good >/dev/null 2>&1; then $C "tar -C / -xf - && systemctl restart kubelet" < $good; fi
 $C "systemctl unmask -q containerd kubelet; systemctl enable -q --now containerd kubelet"
-if ! retry 90 running; then
+# setup writes this file last: without it there is no snapshot, and nobody has changed the cluster yet
+if [ -s /root/q11/cluster ] && ! retry 90 running; then
   # the data is gone: rebuild it from the grader's own snapshot, with a higher revision so that no client trusts its cache
   $C "mkdir -p /root/q11 && mv /etc/kubernetes/manifests/{etcd,kube-apiserver}.yaml /root/q11/"
   retry 90 $C "! pgrep -x etcd" || { echo "etcd does not stop" >&2; exit 1; }
