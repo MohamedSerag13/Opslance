@@ -90,6 +90,13 @@ def test_only_the_k3s_server_is_privileged():
         assert {n for n, svc in services.items() if svc["privileged"]} == {"k3s-server"}, path
 
 
+def test_every_service_of_every_lab_has_limits():
+    for path in WEEKLY + LINUX:
+        for svc in _hardened(path).values():
+            limits = svc["deploy"]["resources"]["limits"]
+            assert float(limits["cpus"]) > 0 and limits["memory"] and limits["pids"] == svc["pids_limit"] > 0, path
+
+
 def test_linux_labs_stay_locked_down():
     assert len(LINUX) == 64
     for path in LINUX:
@@ -104,8 +111,8 @@ def test_linux_labs_stay_locked_down():
 @pytest.fixture()
 def local_exec(monkeypatch):
     """Run what `docker exec -i <container> ...` would run, on this machine."""
-    real = subprocess.run
-    monkeypatch.setattr(api.subprocess, "run", lambda cmd, **kw: real(cmd[4:], **kw))
+    real = subprocess.Popen
+    monkeypatch.setattr(api.subprocess, "Popen", lambda cmd, **kw: real(cmd[4:], **kw))
 
 
 def test_checker_is_piped_with_its_library_and_task_number(local_exec):
@@ -121,6 +128,17 @@ def test_checker_commands_cannot_eat_the_script(local_exec, tmp_path, monkeypatc
     (tmp_path / "check.sh").write_text("cat >/dev/null\necho \"SCORE: 1/1 $0 $1\"\nexit 3\n")
     monkeypatch.setenv("LABS_DIR", str(tmp_path))
     assert api._run_checker("c", ".", "7") == {"exit_code": 3, "output": "SCORE: 1/1 /check.sh 7\n"}
+
+
+@pytest.mark.parametrize("script,status", [("head -c 5000000 /dev/zero", 502), ("exec sleep 30", 504)])
+def test_checker_output_and_time_are_bounded(local_exec, tmp_path, monkeypatch, script, status):
+    (tmp_path / "check.sh").write_text(script)
+    monkeypatch.setenv("LABS_DIR", str(tmp_path))
+    monkeypatch.setattr(api, "EXEC_TIMEOUT", 2)
+    start = time.time()
+    with pytest.raises(api.HTTPException) as e:
+        api._run_checker("c", ".", None)
+    assert e.value.status_code == status and time.time() - start < 15
 
 
 # ---- internal API ----

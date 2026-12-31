@@ -38,6 +38,11 @@ MAX_STARTS = int(os.getenv("LAB_MAX_PARALLEL_STARTS", "4"))
 HOST_FULL_WAIT = 30                     # seconds a start waits for a slot, e.g. one that is being freed right now
 HOST_FULL = "The lab host is full right now. Wait for another lab to finish, then try again."
 START_FAILED = "The lab environment could not start. Please launch it again."
+MIN_FREE_DISK = 5 * 10**9               # bytes; below this nothing starts
+STOP_FREE_DISK = 2 * 10**9              # bytes; below this the largest session is stopped, even a running exam
+WORTH_STOPPING = 5 * 10**8              # bytes; stopping a smaller session would cost its work and free nothing
+DISK_LOW = "The lab host is low on disk space. Please try again later, or tell your administrator."
+DISK_STOPPED = "The lab was stopped because the lab host is low on disk space and this lab used the most. Please launch it again."
 
 _locks = defaultdict(threading.Lock)    # runtime id -> lock: start and stop of one environment never overlap
 
@@ -201,6 +206,8 @@ def start_lab(data):
                 raise Cancelled()
 
         try:
+            if _free_disk() < MIN_FREE_DISK:
+                raise StartError(DISK_LOW)
             lab_dir = labrt.lab_dir(lab_id)
             container = (_start_v3(session_id, runtime_id, lab_dir, stage) if lab_dir
                          else _start_compose(runtime_id, lab_id, stage))
@@ -290,6 +297,10 @@ def _harden_compose(compose: dict, lab_limits: dict, lab_id: str, lab_src: str) 
             # Never the workstation: the learner is root there, and that is a path to the host.
             svc["privileged"] = i > 0 and svc.get("privileged") is True
             svc.pop("network_mode", None)
+            # memory and processes as for the control plane and the workstation of a v3 lab (labrt.py)
+            cpus, mem, max_pids = ("2", "1800m", 4096) if svc["privileged"] else ("1", "512m", 256)
+            svc.setdefault("deploy", {})["resources"] = {"limits": {"cpus": cpus, "memory": mem, "pids": max_pids}}
+            svc["pids_limit"] = max_pids
         else:
             svc.pop("privileged", None)
             svc.setdefault("deploy", {})["resources"] = {
@@ -519,6 +530,42 @@ def cleanup_idle_labs():
             _update_session(s.id, status="expired", stage="failed", auto_stopped=True, error=s.error or START_FAILED)
 
 
+def _free_disk() -> int:
+    """Bytes free for lab data. "/" is Docker's disk. On Docker Desktop that disk is a file on the
+    computer's own disk, which can be full first; the labs folder is mounted from there."""
+    return min(shutil.disk_usage(p).free for p in ("/", "/labs-repo") if os.path.exists(p))
+
+
+def _disk_use() -> dict:
+    """runtime id -> bytes in its containers and volumes."""
+    usage = docker.from_env(timeout=300).df()  # Docker measures every volume, which can take a minute
+    volumes = {v["Name"]: max(0, (v.get("UsageData") or {}).get("Size", 0)) for v in usage["Volumes"] or []}
+    use, mounted = defaultdict(int), defaultdict(set)
+    for c in usage["Containers"] or []:
+        labels = c.get("Labels") or {}
+        runtime_id = (labels.get(labrt.LABEL) or labels.get(COMPOSE_LABEL)
+                      or labels.get("io.x-k8s.kind.cluster", "").removeprefix("ops-"))
+        use[runtime_id] += c.get("SizeRw") or 0
+        mounted[runtime_id] |= {m.get("Name") for m in c.get("Mounts") or []}  # a set: containers share the home
+    return {r: use[r] + sum(volumes.get(name, 0) for name in mounted[r]) for r in use}
+
+
+def protect_disk():
+    """Below STOP_FREE_DISK, stop the session that uses the most disk. One per pass, then measure again."""
+    if _free_disk() >= STOP_FREE_DISK:
+        return
+    use = _disk_use()
+    with SessionLocal() as db:
+        rows = db.query(models.LabSession).filter(models.LabSession.status.in_(("running", "submitted"))).all()
+    largest = max(rows, key=lambda s: use.get(s.runtime_id, 0), default=None)
+    if largest is None or use.get(largest.runtime_id, 0) < WORTH_STOPPING:
+        print("[disk] the host is low on disk space, but no lab session is the cause")
+        return
+    print(f"[disk] low on disk space: stopping session {largest.id}, {use[largest.runtime_id] // 10**6} MB")
+    if _update_session(largest.id, only=(largest.status,), status="expired", auto_stopped=True, error=DISK_STOPPED):
+        _stop_quietly(largest)
+
+
 def reconcile():
     """Make Docker and the database agree. Only environments recorded in Redis by this platform
     are ever removed, so labctl sessions and a second stack on the same host are never touched.
@@ -544,7 +591,7 @@ def reconcile():
 
 def _maintain():
     while True:
-        for task in (cleanup_idle_labs, reconcile):
+        for task in (cleanup_idle_labs, reconcile, protect_disk):
             try:
                 task()
             except Exception as e:
