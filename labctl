@@ -80,6 +80,8 @@ def lesson_problems(path: Path) -> list:
             out.append("practice must be a list")
         if meta.get("profile", "single") not in labrt.PROFILES:
             out.append(f"unknown profile {meta['profile']}")
+        if not set(meta.get("addons", ())) <= {"gateway", "metrics-server"}:
+            out.append(f"unknown add-on in {meta['addons']}")
     except Exception as e:
         return [f"cannot read: {type(e).__name__} {e}"]
     if not re.fullmatch(r"\d\d-[a-z0-9-]+", path.stem):
@@ -93,18 +95,20 @@ def lesson_problems(path: Path) -> list:
 
 
 def run_lessons(args) -> int:
-    """Run the bash blocks of every worked example, in order, as the learner. One cluster per profile."""
-    bad, by_profile = 0, {}
+    """Run the bash blocks of every worked example, in order, as the learner. One cluster per profile and set of add-ons."""
+    bad, by_cluster = 0, {}
     for path in sorted(LESSONS.glob(f"{args.lab}*/*.md")):
         _, front, body = path.read_text().split("---\n", 2)
         blocks = re.findall(r"^```bash\n(.*?)^```", body.partition("## Worked example")[2].partition("\n## Exam tips")[0], re.M | re.S)
-        by_profile.setdefault(yaml.safe_load(front).get("profile", "single"), []).append((path, blocks))
-    if not by_profile:
+        meta = yaml.safe_load(front)
+        cluster = meta.get("profile", "single"), tuple(sorted(meta.get("addons", ())))
+        by_cluster.setdefault(cluster, []).append((path, blocks))
+    if not by_cluster:
         sys.exit(f"no lesson matches {args.lab!r}")
-    for profile, lessons in by_profile.items():
+    for (profile, addons), lessons in by_cluster.items():
         session = args.session or f"lessons-{profile}"
         if not args.session:
-            labrt.wait_for_slot(session, profile)
+            labrt.wait_for_slot(session, profile, addons)
         try:
             for path, blocks in lessons:
                 p = labrt.ws_exec(session, "set -euo pipefail\ncd ~\n" + "\n".join(blocks))

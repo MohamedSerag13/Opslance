@@ -22,11 +22,11 @@ images:
 
 ## Why it works
 
-The transformer compares `name` with every image reference, without the tag. It also changes init containers,
+A `name` without a tag matches the image with any tag. It also changes init containers,
 so both containers that use the storefront image are covered by one entry.
 
 ## Common mistakes
 
 - Setting only `newName`. The old tag stays, and `nginx:build-881` does not exist.
-- Writing the tag in `name`. Nothing matches and Kustomize gives no error.
+- Writing a tag in `name`. Then only this exact tag matches. Other tags stay as they are, and Kustomize gives no error.
 - Matching on the container name instead of the image name.
