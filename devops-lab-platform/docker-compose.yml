@@ -119,6 +119,7 @@ services:
     build:
       context: .
       dockerfile: lab-manager/Dockerfile
+    mem_limit: 1g
     environment:
       # empty: docker-entrypoint.sh fills it from the generated redis_password
       - REDIS_URL=${REDIS_URL:-}

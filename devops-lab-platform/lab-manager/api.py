@@ -10,8 +10,11 @@ import codecs
 import json
 import os
 import re
+import shlex
 import socket
 import subprocess
+import tempfile
+import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -32,6 +35,8 @@ except Exception:  # no docker daemon in the current environment
 # Only runtimes the platform created: never a labctl session.
 RUNTIME_RE = re.compile(r"s-[0-9a-f]{32}")
 CHECK_RE = re.compile(r"bash /check\.sh(?: (\d{1,3}))?")
+EXEC_TIMEOUT = 270        # seconds
+MAX_OUTPUT = 1_000_000    # bytes; the longest checker prints a few KB
 # Every open terminal parks one thread in recv(); asyncio's default pool has only a handful.
 _pty_threads = ThreadPoolExecutor(256, thread_name_prefix="pty")
 
@@ -69,9 +74,29 @@ def internal_exec(body: dict, request: Request, token: str = ""):
     if check and lab_src:
         return _run_checker(container_name, lab_src, check.group(1))
 
-    exit_code, raw_output = container.exec_run(cmd, demux=False)
-    output = raw_output.decode("utf-8", errors="replace") if raw_output else ""
-    return {"exit_code": exit_code, "output": output}
+    return _bounded_exec(container_name, *shlex.split(cmd))
+
+
+def _bounded_exec(container_name: str, *cmd: str, script: str = "") -> dict:
+    """Run a command in a container with the script on stdin. Time and output are bounded, because
+    the learner controls what runs there."""
+    with tempfile.TemporaryFile() as stdin:  # a file, so a command that never reads it cannot block us
+        stdin.write(script.encode())
+        stdin.seek(0)
+        with subprocess.Popen(["docker", "exec", "-i", container_name, *cmd], stdin=stdin,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as p:
+            timer = threading.Timer(EXEC_TIMEOUT, p.kill)
+            timer.start()
+            try:
+                output = p.stdout.read(MAX_OUTPUT + 1)
+                if len(output) > MAX_OUTPUT:
+                    raise HTTPException(status_code=502, detail="The checker printed too much")
+                if p.wait() < 0:  # killed by the timer
+                    raise HTTPException(status_code=504, detail="The checker took too long")
+            finally:
+                timer.cancel()
+                p.kill()
+    return {"exit_code": p.returncode, "output": output.decode("utf-8", errors="replace")}
 
 
 def _run_checker(container_name: str, lab_src: str, task: str | None) -> dict:
@@ -82,13 +107,8 @@ def _run_checker(container_name: str, lab_src: str, task: str | None) -> dict:
     if (lab / "check_lib.sh").is_file():
         script = script.replace("source /opt/ckalib/check_lib.sh", (lab / "check_lib.sh").read_text(encoding="utf-8"))
     # read it all first, so no command in the script can swallow the rest of it from stdin
-    cmd = ["docker", "exec", "-i", container_name, "bash", "-c",
-           's=$(cat); exec </dev/null; eval "$s"', "/check.sh", *([task] if task else [])]
-    try:
-        p = subprocess.run(cmd, input=script.encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=270)
-    except subprocess.TimeoutExpired:
-        raise HTTPException(status_code=504, detail="The checker took too long")
-    return {"exit_code": p.returncode, "output": p.stdout.decode("utf-8", errors="replace")}
+    return _bounded_exec(container_name, "bash", "-c", 's=$(cat); exec </dev/null; eval "$s"',
+                         "/check.sh", *([task] if task else []), script=script)
 
 
 @app.post("/internal/question")
