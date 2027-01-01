@@ -1,0 +1,284 @@
+{
+ "lab": "17-mock-exam",
+ "k8s": "v1.37.0",
+ "profile": "multi",
+ "finished": "2026-12-31T14:29:42Z",
+ "start_seconds": 111.1,
+ "proven": 20,
+ "total": 20,
+ "questions": [
+  {
+   "id": "q01",
+   "title": "Bring back a node that dropped out",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Services that start at boot"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 57.6
+  },
+  {
+   "id": "q02",
+   "title": "Open a festival stand from the bakery base",
+   "untouched_fails": true,
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 17.9
+  },
+  {
+   "id": "q03",
+   "title": "Publish two services on one TLS host",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Certificate that clients receive"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 43.6
+  },
+  {
+   "id": "q04",
+   "title": "Find the missing render Pods",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Ready and up to date Pods",
+    "Every container may use 64Mi or more"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 34.0
+  },
+  {
+   "id": "q05",
+   "title": "Give a bot access to two namespaces",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Pods in other namespaces",
+    "Answers that the bot itself gets for Pods in clinic-q05, nodes, and Pods in default"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 31.8
+  },
+  {
+   "id": "q06",
+   "title": "Autoscale the checkout, but slowly downwards",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "CPU request of checkout",
+    "The autoscaler can calculate the utilization"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 75.0
+  },
+  {
+   "id": "q07",
+   "title": "Repair the scheduler for night jobs",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "A new Pod that asks for batch-scheduler",
+    "Available Pods of reports"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 85.0
+  },
+  {
+   "id": "q08",
+   "title": "Route testers and a slow release through a Gateway",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Answers for testers",
+    "What the lab team shares, and with whom"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 40.3
+  },
+  {
+   "id": "q09",
+   "title": "Give a journal storage that lasts",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "A file in /data after the Pod was replaced"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 64.1
+  },
+  {
+   "id": "q10",
+   "title": "Find out who uses the kiln cluster",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Container with the most CPU",
+    "Pods in kiln-q10"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 41.2
+  },
+  {
+   "id": "q11",
+   "title": "Back up etcd and prove that the backup works",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "restore-marker in the snapshot",
+    "restore-marker in the restored directory"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 35.6
+  },
+  {
+   "id": "q12",
+   "title": "Let only the tellers reach the ledger",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Other Pod at the desk",
+    "Pod with role=teller in bank-q12"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 60.9
+  },
+  {
+   "id": "q13",
+   "title": "Stop a Service from giving wrong answers",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "10 requests to http://tides.pier-q13"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 25.7
+  },
+  {
+   "id": "q14",
+   "title": "Hand a running application over to Helm",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Values of the release",
+    "Page behind the Service"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 32.6
+  },
+  {
+   "id": "q15",
+   "title": "Place one probe in every hall, with a log shipper",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "A further Pod"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 21.0
+  },
+  {
+   "id": "q16",
+   "title": "Give servers outside the cluster a Service name",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Answers for 24 requests to http://register.guild-q16"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 48.8
+  },
+  {
+   "id": "q17",
+   "title": "Reconnect the booking service without opening the network",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "booking opens http://archive.clinic-old-q17",
+    "booking opens the Kubernetes API"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 95.3
+  },
+  {
+   "id": "q18",
+   "title": "Recover files after a claim was deleted",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Claim deeds",
+    "Volume deeds-q18",
+    "Page that reader shows"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 42.2
+  },
+  {
+   "id": "q19",
+   "title": "Return to the evening edition",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "EDITION",
+    "Other settings of the container",
+    "Available and up to date Pods",
+    "Pods in the cluster"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 41.2
+  },
+  {
+   "id": "q20",
+   "title": "Put an irrigation operator to work",
+   "untouched_fails": true,
+   "wrong_answer_fails": true,
+   "wrong_answer_failed_on": [
+    "Permissions that the operator needs",
+    "ConfigMap valve-north-slope",
+    "The operator reacts to a new WaterPlan"
+   ],
+   "solution_passes": true,
+   "reset_fails_again": true,
+   "proven": true,
+   "seconds": 91.6
+  }
+ ]
+}
